@@ -6,7 +6,7 @@ export default function Footer() {
         <footer className="footer-container">
             <div className="footer-content">
                 <div className="footer-info">
-                    <h3>Allahabad Salah Time</h3>
+                    <h3>Prayagraj (Allahabad) Salah Time</h3>
                     <p>Providing accurate prayer timings and mosque locations for the community.</p>
                 </div>
 

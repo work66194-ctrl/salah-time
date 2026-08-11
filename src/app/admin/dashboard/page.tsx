@@ -26,6 +26,7 @@ export default function AdminDashboard() {
     const [approvingId, setApprovingId] = useState<string | null>(null);
 
     // Location State
+    const [mosqueName, setMosqueName] = useState('');
     const [area, setArea] = useState('');
     const [address, setAddress] = useState('');
     const [latitude, setLatitude] = useState('');
@@ -98,6 +99,7 @@ export default function AdminDashboard() {
             setActiveMosqueId(id);
             setActiveMosqueName(`${m.name} (${m.area})`);
 
+            setMosqueName(m.name || '');
             setArea(m.area || '');
             setAddress(m.address || '');
             setLatitude(m.latitude || '');
@@ -134,6 +136,7 @@ export default function AdminDashboard() {
         const { error: mError } = await supabase
             .from('mosques')
             .update({
+                name: mosqueName,
                 area,
                 address,
                 latitude: latitude ? parseFloat(latitude) : null,
@@ -354,6 +357,10 @@ export default function AdminDashboard() {
                                 <MapPin size={20} color="var(--primary-color)" /> Location Details
                             </h2>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '16px' }}>
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, marginBottom: '6px', color: 'var(--text-secondary)' }}>Mosque Name</label>
+                                    <input type="text" value={mosqueName} onChange={(e) => setMosqueName(e.target.value)} required style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)', color: 'var(--text-primary)', fontWeight: 600 }} />
+                                </div>
                                 <div>
                                     <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, marginBottom: '6px', color: 'var(--text-secondary)' }}>Area / Neighborhood</label>
                                     <input type="text" value={area} onChange={(e) => setArea(e.target.value)} style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)', color: 'var(--text-primary)' }} />

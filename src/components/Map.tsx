@@ -39,9 +39,9 @@ function MapController({ center, zoom }: { center: [number, number]; zoom: numbe
 export default function MosqueMap({ mosques, height = '600px' }: MapProps) {
     const router = useRouter();
 
-    // Allahabad Center Coordinates
-    const ALLAHABAD_CENTER: [number, number] = [25.4358, 81.8463];
-    const [center, setCenter] = useState<[number, number]>(ALLAHABAD_CENTER);
+    // Prayagraj (Allahabad) Default Center Coordinates
+    const PRAYAGRAJ_CENTER: [number, number] = [25.4358, 81.8463];
+    const [center, setCenter] = useState<[number, number]>(PRAYAGRAJ_CENTER);
     const [userLoc, setUserLoc] = useState<[number, number] | null>(null);
 
     const locateUser = () => {

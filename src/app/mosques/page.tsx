@@ -54,7 +54,7 @@ export default function MosqueDirectory() {
     return (
         <main className={styles.container}>
             <header className={styles.header}>
-                <h1 className={styles.title}>Mosques in Allahabad</h1>
+                <h1 className={styles.title}>Mosques in Prayagraj (Allahabad)</h1>
                 <p className={styles.subtitle}>Find nearby mosques and accurate Jamat timings.</p>
             </header>
 
@@ -108,7 +108,7 @@ export default function MosqueDirectory() {
 
                             const mapQuery = mosque.latitude && mosque.longitude
                                 ? `${mosque.latitude},${mosque.longitude}`
-                                : encodeURIComponent(`${mosque.name} ${mosque.area} Allahabad`);
+                                : encodeURIComponent(`${mosque.name} ${mosque.area} Prayagraj`);
                             const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${mapQuery}`;
 
                             return (

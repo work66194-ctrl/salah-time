@@ -1,7 +1,7 @@
--- Supabase Schema for "What Time Is Salah? (Allahabad)"
+-- Supabase Schema for "What Time Is Salah? (Prayagraj)"
 
 -- 1. Mosques Table
-CREATE TABLE public.mosques (
+CREATE TABLE IF NOT EXISTS public.mosques (
   id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
   name text NOT NULL,
   area text NOT NULL,
@@ -14,10 +14,11 @@ CREATE TABLE public.mosques (
 
 -- Row Level Security (RLS)
 ALTER TABLE public.mosques ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Anyone can view approved mosques" ON public.mosques;
 CREATE POLICY "Anyone can view approved mosques" ON public.mosques FOR SELECT USING (is_approved = true);
 
 -- 2. Prayers Table
-CREATE TABLE public.prayers (
+CREATE TABLE IF NOT EXISTS public.prayers (
   mosque_id uuid REFERENCES public.mosques(id) ON DELETE CASCADE PRIMARY KEY,
   fajr_adhan text,
   fajr_iqamah text,
@@ -37,11 +38,11 @@ CREATE TABLE public.prayers (
 );
 
 ALTER TABLE public.prayers ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Anyone can view prayers" ON public.prayers;
 CREATE POLICY "Anyone can view prayers" ON public.prayers FOR SELECT USING (true);
 
-
 -- 3. Facilities Table
-CREATE TABLE public.facilities (
+CREATE TABLE IF NOT EXISTS public.facilities (
   mosque_id uuid REFERENCES public.mosques(id) ON DELETE CASCADE PRIMARY KEY,
   has_womens_area boolean DEFAULT false,
   has_wudu_area boolean DEFAULT false,
@@ -52,10 +53,11 @@ CREATE TABLE public.facilities (
 );
 
 ALTER TABLE public.facilities ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Anyone can view facilities" ON public.facilities;
 CREATE POLICY "Anyone can view facilities" ON public.facilities FOR SELECT USING (true);
 
 -- 4. Admin Profiles
-CREATE TABLE public.mosque_admins (
+CREATE TABLE IF NOT EXISTS public.mosque_admins (
   id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
   user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE,
   mosque_id uuid REFERENCES public.mosques(id) ON DELETE CASCADE,
@@ -65,5 +67,5 @@ CREATE TABLE public.mosque_admins (
 );
 
 ALTER TABLE public.mosque_admins ENABLE ROW LEVEL SECURITY;
--- Admins can view everything, they will be given more permissions via logic
+DROP POLICY IF EXISTS "Admins can view their own roles" ON public.mosque_admins;
 CREATE POLICY "Admins can view their own roles" ON public.mosque_admins FOR SELECT USING (auth.uid() = user_id);

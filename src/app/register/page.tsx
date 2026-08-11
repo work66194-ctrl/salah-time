@@ -86,7 +86,7 @@ export default function RegisterMosque() {
             <div style={{ background: 'var(--surface-color)', padding: '32px', borderRadius: '24px', boxShadow: 'var(--shadow-sm)', border: '1px solid var(--border-color)' }}>
                 <h1 style={{ fontSize: '1.8rem', fontWeight: 700, marginBottom: '8px', color: 'var(--text-primary)' }}>Register Your Mosque</h1>
                 <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', marginBottom: '32px', lineHeight: 1.5 }}>
-                    Add your mosque to the Allahabad Salah Time Directory. Submissions are manually verified before appearing on the platform.
+                    Add your mosque to the Prayagraj (Allahabad) Salah Time Directory. Submissions are manually verified before appearing on the platform.
                 </p>
 
                 {error && (
