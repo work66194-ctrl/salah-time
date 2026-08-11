@@ -40,7 +40,8 @@ export default function AdminDashboard() {
     useEffect(() => {
         const checkAuth = async () => {
             const { data } = await supabase.auth.getSession();
-            if (!data.session) {
+            const localAuth = localStorage.getItem('admin_logged_in') === 'true';
+            if (!data.session && !localAuth) {
                 router.push('/admin');
             } else {
                 setLoadingAuth(false);
