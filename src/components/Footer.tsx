@@ -14,6 +14,7 @@ export default function Footer() {
                     <ul>
                         <li><Link href="/">Home</Link></li>
                         <li><Link href="/mosques">Mosques</Link></li>
+                        <li><Link href="/about">About Us</Link></li>
                         <li><Link href="/register">Add Mosque</Link></li>
                         <li><Link href="/admin/login">Admin Portal</Link></li>
                     </ul>

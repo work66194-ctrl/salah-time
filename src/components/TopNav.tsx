@@ -12,6 +12,7 @@ export default function TopNav() {
 
     const navItems = [
         { href: '/mosques', label: 'Mosques' },
+        { href: '/about', label: 'About' },
         { href: '/register', label: 'Add your mosque' },
         { href: '/admin', label: 'Admin Portal' },
     ];
