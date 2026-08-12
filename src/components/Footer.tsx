@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { Heart } from 'lucide-react';
 
 export default function Footer() {
     return (
@@ -22,7 +21,6 @@ export default function Footer() {
             </div>
 
             <div className="footer-bottom">
-                <p>Built by <a href="https://mine-vrpo.onrender.com/" target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline' }}>abdarrehmaan</a></p>
                 <p className="copyright">© {new Date().getFullYear()} Salah Time. All rights reserved.</p>
             </div>
         </footer>
