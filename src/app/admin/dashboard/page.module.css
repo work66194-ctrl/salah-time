@@ -173,4 +173,35 @@
     font-size: 1.05rem;
     margin-top: 10px;
     border-radius: var(--border-radius);
-}
+}
+
+/* Mobile Responsive Improvements */
+@media (max-width: 580px) {
+    .container {
+        padding: 16px 14px 40px;
+    }
+
+    .title {
+        font-size: 1.6rem;
+    }
+
+    .metricsGrid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .section {
+        padding: 18px 16px;
+    }
+
+    .formRow {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+
+    .facilitiesGrid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+    }
+}
+

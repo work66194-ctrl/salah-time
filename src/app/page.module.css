@@ -407,4 +407,74 @@
 .infoList li strong {
     color: var(--text-primary);
     font-weight: 600;
-}
+}
+
+/* Mobile Responsive Improvements */
+@media (max-width: 480px) {
+    .homeContainer {
+        padding: 16px 14px 32px;
+    }
+
+    .cityTitle {
+        font-size: 1.6rem;
+    }
+
+    .quranVerse {
+        padding: 18px 16px;
+        margin-bottom: 24px;
+    }
+
+    .arabicText {
+        font-size: 1.35rem;
+        line-height: 1.5;
+    }
+
+    .translationText {
+        font-size: 0.92rem;
+    }
+
+    .countdownCard {
+        padding: 26px 16px;
+    }
+
+    .nextPrayerName {
+        font-size: 1.35rem;
+    }
+
+    .countdownTimer {
+        font-size: 2.5rem;
+        letter-spacing: 1px;
+    }
+
+    .prayerList {
+        padding: 16px 14px;
+    }
+
+    .prayerListHeader {
+        flex-direction: column;
+        gap: 10px;
+        align-items: flex-start;
+    }
+
+    .prayerTableHeader,
+    .prayerRow {
+        padding: 10px 6px;
+    }
+
+    .prayerHeaderTimes,
+    .prayerTimes {
+        gap: 10px;
+    }
+
+    .prayerHeaderTimes span,
+    .startTime,
+    .endTime {
+        width: 54px;
+        font-size: 0.9rem;
+    }
+
+    .infoBlock {
+        padding: 18px 16px;
+    }
+}
+

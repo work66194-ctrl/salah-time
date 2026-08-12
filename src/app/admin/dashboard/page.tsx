@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Save, LogOut, Clock, Layers, Calendar, ChevronDown, CheckCircle, AlertCircle, ClipboardList, Trash2, Check, X, MapPin } from 'lucide-react';
+import { Save, LogOut, Clock, Layers, Calendar, ChevronDown, CheckCircle, AlertCircle, ClipboardList, Trash2, Check, X, MapPin, Sparkles, Loader2, Link as LinkIcon } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { getPendingMosques, approveMosque, rejectMosque } from '@/app/actions/approveMosque';
 import { deleteMosque } from '@/app/actions/deleteMosque';
@@ -444,13 +444,43 @@ export default function AdminDashboard() {
                                             </a>
                                         )}
                                     </div>
-                                    <input
-                                        type="text"
-                                        value={adminMapLink}
-                                        placeholder="Paste Google Maps or Apple Maps link..."
-                                        onChange={(e) => handleAdminMapLink(e.target.value)}
-                                        style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)', color: 'var(--text-primary)', fontSize: '0.9rem' }}
-                                    />
+                                    <div style={{ position: 'relative', display: 'flex', gap: '8px' }}>
+                                        <div style={{ position: 'relative', flex: 1 }}>
+                                            <LinkIcon size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+                                            <input
+                                                type="text"
+                                                value={adminMapLink}
+                                                placeholder="Paste Google Maps or Apple Maps link..."
+                                                onChange={(e) => handleAdminMapLink(e.target.value)}
+                                                style={{ width: '100%', padding: '10px 12px 10px 38px', borderRadius: '8px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)', color: 'var(--text-primary)', fontSize: '0.9rem' }}
+                                            />
+                                            {isAdminResolvingLink && (
+                                                <Loader2 size={16} className="animate-spin" style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--primary-color-light)' }} />
+                                            )}
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleAdminMapLink(adminMapLink)}
+                                            disabled={isAdminResolvingLink || !adminMapLink.trim()}
+                                            style={{
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: '6px',
+                                                padding: '0 14px',
+                                                borderRadius: '8px',
+                                                border: 'none',
+                                                background: 'var(--primary-color)',
+                                                color: 'white',
+                                                fontWeight: 600,
+                                                fontSize: '0.88rem',
+                                                cursor: adminMapLink.trim() ? 'pointer' : 'not-allowed',
+                                                opacity: adminMapLink.trim() && !isAdminResolvingLink ? 1 : 0.6,
+                                                whiteSpace: 'nowrap'
+                                            }}
+                                        >
+                                            <Sparkles size={15} /> Fetch Coordinates
+                                        </button>
+                                    </div>
                                     {adminLinkFeedback && (
                                         <div style={{ marginTop: '6px', fontSize: '0.82rem', fontWeight: 600, color: adminLinkFeedback.type === 'success' ? 'var(--primary-color-light)' : adminLinkFeedback.type === 'error' ? '#EF4444' : '#3B82F6' }}>
                                             {adminLinkFeedback.text}
