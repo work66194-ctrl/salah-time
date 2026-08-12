@@ -13,20 +13,20 @@ export default function TopNav() {
     const navItems = [
         { href: '/mosques', label: 'Mosques' },
         { href: '/about', label: 'About' },
-        { href: '/register', label: 'Add your mosque' },
+        { href: '/register', label: 'Add Mosque' },
         { href: '/admin', label: 'Admin Portal' },
     ];
 
     return (
-        <nav className={styles.navbar}>
+        <nav className={styles.navbar} aria-label="Main Navigation">
             <div className={styles.navContainer}>
 
                 {/* Logo Section */}
-                <Link href="/" className={styles.logoLink} onClick={() => setMobileMenuOpen(false)}>
+                <Link href="/" className={styles.logoLink} onClick={() => setMobileMenuOpen(false)} aria-label="SalahTime Home">
                     <div className={styles.logoIcon}>
-                        <MapPin size={22} color="white" />
+                        <MapPin size={20} color="white" />
                     </div>
-                    <span className={styles.logoText}>Salah<span style={{ color: 'var(--primary-color)' }}>Time</span></span>
+                    <span className={styles.logoText}>Salah<span style={{ color: 'var(--primary-color-light)' }}>Time</span></span>
                 </Link>
 
                 {/* Desktop Navigation */}
@@ -49,6 +49,8 @@ export default function TopNav() {
                 <button
                     className={styles.mobileMenuBtn}
                     onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                    aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+                    aria-expanded={mobileMenuOpen}
                 >
                     {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
                 </button>
@@ -75,3 +77,4 @@ export default function TopNav() {
         </nav>
     );
 }
+

@@ -2,43 +2,68 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, MapPin, Building, Droplets, Wind, ParkingCircle, Accessibility, Users, BookOpen, Link as LinkIcon } from 'lucide-react';
+import { ChevronLeft, MapPin, Building, Droplets, Wind, ParkingCircle, Accessibility, Users, BookOpen, Link as LinkIcon, CheckCircle2, ShieldAlert, Sparkles, Loader2 } from 'lucide-react';
 import { submitMosqueRegistration } from '../actions/registerMosque';
 import { resolveShortUrl } from '../actions/resolveUrl';
+import { extractCoordinatesFromText } from '@/lib/mapUtils';
 
 export default function RegisterMosque() {
     const router = useRouter();
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState(false);
+    const [mapLink, setMapLink] = useState('');
     const [latitude, setLatitude] = useState('');
     const [longitude, setLongitude] = useState('');
     const [isResolvingLink, setIsResolvingLink] = useState(false);
+    const [statusFeedback, setStatusFeedback] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
 
-    const handleMapLinkPaste = async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const url = e.target.value;
-        if (!url) return;
-
-        // If it's a shortened goo.gl link, we need to resolve it first
-        let finalUrl = url;
-        // If it's a shortened goo.gl link, we need to resolve it first via server action to bypass CORS
-        if (url.includes('goo.gl') || url.includes('maps.app.goo.gl')) {
-            setIsResolvingLink(true);
-            const res = await resolveShortUrl(url);
-            if (res.success && res.url) {
-                finalUrl = res.url;
-            }
-            setIsResolvingLink(false);
+    const processMapLinkInput = async (val: string) => {
+        setMapLink(val);
+        const trimmed = val.trim();
+        if (!trimmed) {
+            setStatusFeedback(null);
+            return;
         }
 
-        const matchAt = finalUrl.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
-        const matchQ = finalUrl.match(/[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/);
-        const matchPlace = finalUrl.match(/place\/.*\/@?(-?\d+\.\d+),(-?\d+\.\d+)/);
+        // 1. Immediate client-side extraction (Google Maps @lat,lng, !3d!4d, Apple Maps ll=, or raw coords)
+        const directCoords = extractCoordinatesFromText(trimmed);
+        if (directCoords) {
+            setLatitude(directCoords.lat);
+            setLongitude(directCoords.lng);
+            setStatusFeedback({
+                type: 'success',
+                text: `✓ Location auto-fetched! Lat: ${directCoords.lat}, Lng: ${directCoords.lng}`
+            });
+            return;
+        }
 
-        const match = matchAt || matchQ || matchPlace;
-        if (match) {
-            setLatitude(match[1]);
-            setLongitude(match[2]);
+        // 2. Resolve short URLs or redirect URLs via server action (maps.app.goo.gl, goo.gl, maps.apple.com, etc.)
+        if (trimmed.includes('http://') || trimmed.includes('https://') || trimmed.includes('goo.gl') || trimmed.includes('apple.com') || trimmed.includes('maps')) {
+            setIsResolvingLink(true);
+            setStatusFeedback({ type: 'info', text: '🔍 Resolving link & fetching coordinates...' });
+
+            const res = await resolveShortUrl(trimmed);
+            setIsResolvingLink(false);
+
+            if (res.success && res.lat && res.lng) {
+                setLatitude(res.lat);
+                setLongitude(res.lng);
+                setStatusFeedback({
+                    type: 'success',
+                    text: `✓ Location auto-fetched! Lat: ${res.lat}, Lng: ${res.lng}`
+                });
+            } else {
+                setStatusFeedback({
+                    type: 'error',
+                    text: 'Could not auto-extract coordinates from this link. You can type Latitude & Longitude manually below.'
+                });
+            }
+        } else {
+            setStatusFeedback({
+                type: 'info',
+                text: 'Tip: Paste a Google Maps or Apple Maps share link (Mobile or PC) or direct coordinates.'
+            });
         }
     };
 
@@ -62,143 +87,200 @@ export default function RegisterMosque() {
 
     if (success) {
         return (
-            <main style={{ padding: '40px 20px', maxWidth: '600px', margin: '0 auto', textAlign: 'center' }}>
-                <div style={{ background: '#D1FAE5', color: '#065F46', padding: '32px', borderRadius: '16px', marginBottom: '24px' }}>
-                    <h2 style={{ fontSize: '1.5rem', fontWeight: 700, marginBottom: '12px' }}>Registration Submitted!</h2>
-                    <p style={{ fontSize: '1rem', lineHeight: 1.5 }}>
-                        Jazakallah Khair! Your mosque has been successfully submitted to the platform.
-                        It is currently pending approval by a platform administrator. Once approved, it will appear on the public map and you will be granted access to the management dashboard.
+            <main style={{ padding: '48px 20px', maxWidth: '640px', margin: '0 auto', textAlign: 'center' }}>
+                <div style={{ background: 'rgba(4, 122, 85, 0.12)', border: '1px solid rgba(4, 122, 85, 0.3)', padding: '36px 28px', borderRadius: '24px', marginBottom: '28px' }}>
+                    <CheckCircle2 size={56} color="var(--primary-color-light)" style={{ margin: '0 auto 16px' }} />
+                    <h2 style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '12px' }}>Registration Submitted!</h2>
+                    <p style={{ fontSize: '0.98rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+                        Jazakallah Khair! Your mosque submission has been received. Our team will review the details for accuracy before publishing it on the platform.
                     </p>
                 </div>
-                <button className="btn-primary" onClick={() => router.push('/')} style={{ width: '100%', maxWidth: '300px' }}>
-                    Return to Homepage
+                <button className="btn-primary" onClick={() => router.push('/mosques')} style={{ width: '100%', maxWidth: '280px', padding: '14px' }}>
+                    View Mosques Directory
                 </button>
             </main>
         );
     }
 
     return (
-        <main style={{ padding: '20px', maxWidth: '600px', margin: '0 auto' }}>
-            <button onClick={() => router.back()} style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', marginBottom: '24px', fontSize: '0.9rem', fontWeight: 600 }}>
-                <ChevronLeft size={20} /> Back
+        <main style={{ padding: '24px 20px 48px', maxWidth: '680px', margin: '0 auto' }}>
+            <button onClick={() => router.back()} style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', marginBottom: '24px', fontSize: '0.92rem', fontWeight: 600 }}>
+                <ChevronLeft size={20} /> Back to Directory
             </button>
 
-            <div style={{ background: 'var(--surface-color)', padding: '32px', borderRadius: '24px', boxShadow: 'var(--shadow-sm)', border: '1px solid var(--border-color)' }}>
-                <h1 style={{ fontSize: '1.8rem', fontWeight: 700, marginBottom: '8px', color: 'var(--text-primary)' }}>Register Your Mosque</h1>
-                <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', marginBottom: '32px', lineHeight: 1.5 }}>
-                    Add your mosque to the Prayagraj (Allahabad) Salah Time Directory. Submissions are manually verified before appearing on the platform.
+            <div style={{ background: 'var(--surface-color)', padding: '36px 32px', borderRadius: '24px', boxShadow: 'var(--shadow-sm)', border: '1px solid var(--border-color)' }}>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', background: 'rgba(4, 122, 85, 0.1)', color: 'var(--primary-color-light)', padding: '4px 12px', borderRadius: '16px', fontSize: '0.82rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '12px' }}>
+                    <Building size={14} /> Community Addition
+                </div>
+                <h1 style={{ fontSize: '1.9rem', fontWeight: 800, marginBottom: '8px', color: 'var(--text-primary)', letterSpacing: '-0.5px' }}>Register Your Mosque</h1>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.96rem', marginBottom: '32px', lineHeight: 1.5 }}>
+                    Add your local Masjid to the Prayagraj (Allahabad) Salah Time platform. Submissions are reviewed for accuracy before being published.
                 </p>
 
                 {error && (
-                    <div style={{ background: '#FEE2E2', color: '#B91C1C', padding: '16px', borderRadius: '12px', marginBottom: '24px', fontSize: '0.9rem' }}>
-                        <strong>Error:</strong> {error}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', background: 'rgba(239, 68, 68, 0.1)', color: '#EF4444', border: '1px solid rgba(239, 68, 68, 0.25)', padding: '16px', borderRadius: '14px', marginBottom: '24px', fontSize: '0.92rem' }}>
+                        <ShieldAlert size={20} style={{ flexShrink: 0 }} />
+                        <div><strong>Error:</strong> {error}</div>
                     </div>
                 )}
 
-                <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
                     {/* Basic Info */}
                     <div>
-                        <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, marginBottom: '8px' }}>Mosque Name *</label>
+                        <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 700, marginBottom: '8px', color: 'var(--text-primary)' }}>
+                            Mosque Name <span style={{ color: '#EF4444' }}>*</span>
+                        </label>
                         <div style={{ position: 'relative' }}>
-                            <Building size={18} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                            <input name="name" type="text" required placeholder="e.g. Jama Masjid" style={{ width: '100%', padding: '12px 12px 12px 40px', borderRadius: '12px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)' }} />
+                            <Building size={18} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+                            <input name="name" type="text" required placeholder="e.g. Jama Masjid, Kydganj" style={{ width: '100%', padding: '13px 14px 13px 44px', borderRadius: '12px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)', color: 'var(--text-primary)', fontSize: '0.98rem' }} />
                         </div>
                     </div>
 
                     <div>
-                        <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, marginBottom: '8px' }}>Area / Neighborhood *</label>
+                        <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 700, marginBottom: '8px', color: 'var(--text-primary)' }}>
+                            Area / Neighborhood <span style={{ color: '#EF4444' }}>*</span>
+                        </label>
                         <div style={{ position: 'relative' }}>
-                            <MapPin size={18} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                            <input name="area" type="text" required placeholder="e.g. Chowk, Civil Lines" style={{ width: '100%', padding: '12px 12px 12px 40px', borderRadius: '12px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)' }} />
+                            <MapPin size={18} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+                            <input name="area" type="text" required placeholder="e.g. Chowk, Civil Lines, Kareli" style={{ width: '100%', padding: '13px 14px 13px 44px', borderRadius: '12px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)', color: 'var(--text-primary)', fontSize: '0.98rem' }} />
                         </div>
                     </div>
 
                     <div>
-                        <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, marginBottom: '8px' }}>Full Street Address *</label>
-                        <textarea name="address" required placeholder="123 Example Street, Prayagraj, UP 211001" style={{ width: '100%', padding: '12px', borderRadius: '12px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)', minHeight: '80px', resize: 'vertical' }} />
+                        <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 700, marginBottom: '8px', color: 'var(--text-primary)' }}>
+                            Full Address <span style={{ color: '#EF4444' }}>*</span>
+                        </label>
+                        <textarea name="address" required placeholder="Full street address in Prayagraj..." style={{ width: '100%', padding: '13px 14px', borderRadius: '12px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)', color: 'var(--text-primary)', fontSize: '0.98rem', minHeight: '80px', resize: 'vertical' }} />
                     </div>
 
-                    <hr style={{ border: 'none', borderTop: '1px dashed var(--border-color)', margin: '8px 0' }} />
+                    <hr style={{ border: 'none', borderTop: '1px dashed var(--border-color)', margin: '4px 0' }} />
 
+                    {/* Maps Link Input & Auto Fetching */}
                     <div>
-                        <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, marginBottom: '8px' }}>Google Maps Link *</label>
-                        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '8px', lineHeight: 1.4 }}>Paste a Google Maps link to automatically fill the exact coordinates.</p>
-                        <div style={{ position: 'relative' }}>
-                            <LinkIcon size={18} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                            <input
-                                type="url"
-                                name="google_maps_link"
-                                required
-                                placeholder="https://www.google.com/maps/..."
-                                onChange={handleMapLinkPaste}
+                        <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 700, marginBottom: '6px', color: 'var(--text-primary)' }}>
+                            Google Maps or Apple Maps Link <span style={{ color: '#EF4444' }}>*</span>
+                        </label>
+                        <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginBottom: '10px', lineHeight: 1.4 }}>
+                            Paste a Google Maps or Apple Maps link (Mobile App or PC Browser) to automatically extract latitude and longitude.
+                        </p>
+                        <div style={{ position: 'relative', display: 'flex', gap: '8px' }}>
+                            <div style={{ position: 'relative', flex: 1 }}>
+                                <LinkIcon size={18} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+                                <input
+                                    type="text"
+                                    name="google_maps_link"
+                                    required
+                                    value={mapLink}
+                                    placeholder="Paste Google Maps or Apple Maps link..."
+                                    onChange={(e) => processMapLinkInput(e.target.value)}
+                                    style={{
+                                        width: '100%',
+                                        padding: '13px 14px 13px 44px',
+                                        borderRadius: '12px',
+                                        border: '1px solid var(--border-color)',
+                                        outline: 'none',
+                                        background: 'var(--bg-color)',
+                                        color: 'var(--text-primary)',
+                                        fontSize: '0.95rem'
+                                    }}
+                                />
+                                {isResolvingLink && (
+                                    <Loader2 size={18} className="animate-spin" style={{ position: 'absolute', right: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--primary-color-light)' }} />
+                                )}
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => processMapLinkInput(mapLink)}
+                                disabled={isResolvingLink || !mapLink.trim()}
                                 style={{
-                                    width: '100%',
-                                    padding: '12px 12px 12px 40px',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '6px',
+                                    padding: '0 16px',
                                     borderRadius: '12px',
-                                    border: '1px solid var(--border-color)',
-                                    outline: 'none',
-                                    background: 'var(--bg-color)',
-                                    opacity: isResolvingLink ? 0.6 : 1
+                                    border: 'none',
+                                    background: 'var(--primary-color)',
+                                    color: 'white',
+                                    fontWeight: 600,
+                                    fontSize: '0.88rem',
+                                    cursor: mapLink.trim() ? 'pointer' : 'not-allowed',
+                                    opacity: mapLink.trim() && !isResolvingLink ? 1 : 0.6,
+                                    whiteSpace: 'nowrap'
                                 }}
-                                disabled={isResolvingLink}
-                            />
-                            {isResolvingLink && (
-                                <div style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', fontSize: '0.8rem', color: 'var(--primary-color)', fontWeight: 600 }}>
-                                    Resolving...
-                                </div>
-                            )}
+                            >
+                                <Sparkles size={16} /> Fetch
+                            </button>
                         </div>
+
+                        {/* Status Feedback Badge */}
+                        {statusFeedback && (
+                            <div style={{
+                                marginTop: '10px',
+                                padding: '10px 14px',
+                                borderRadius: '10px',
+                                fontSize: '0.85rem',
+                                fontWeight: 600,
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '8px',
+                                background: statusFeedback.type === 'success' ? 'rgba(4, 122, 85, 0.12)' : statusFeedback.type === 'error' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(59, 130, 246, 0.1)',
+                                color: statusFeedback.type === 'success' ? 'var(--primary-color-light)' : statusFeedback.type === 'error' ? '#EF4444' : '#3B82F6',
+                                border: `1px solid ${statusFeedback.type === 'success' ? 'rgba(4, 122, 85, 0.25)' : statusFeedback.type === 'error' ? 'rgba(239, 68, 68, 0.25)' : 'rgba(59, 130, 246, 0.25)'}`
+                            }}>
+                                {statusFeedback.text}
+                            </div>
+                        )}
                     </div>
 
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                         <div>
-                            <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, marginBottom: '8px' }}>Latitude (Optional)</label>
-                            <input name="latitude" type="number" step="any" value={latitude} onChange={(e) => setLatitude(e.target.value)} placeholder="e.g. 25.4358" style={{ width: '100%', padding: '12px', borderRadius: '12px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)' }} />
+                            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '6px', color: 'var(--text-muted)' }}>Latitude (Auto)</label>
+                            <input name="latitude" type="number" step="any" value={latitude} onChange={(e) => setLatitude(e.target.value)} placeholder="e.g. 25.4358" style={{ width: '100%', padding: '12px 14px', borderRadius: '12px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)', color: 'var(--text-primary)', fontSize: '0.94rem' }} />
                         </div>
                         <div>
-                            <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, marginBottom: '8px' }}>Longitude (Optional)</label>
-                            <input name="longitude" type="number" step="any" value={longitude} onChange={(e) => setLongitude(e.target.value)} placeholder="e.g. 81.8463" style={{ width: '100%', padding: '12px', borderRadius: '12px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)' }} />
+                            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '6px', color: 'var(--text-muted)' }}>Longitude (Auto)</label>
+                            <input name="longitude" type="number" step="any" value={longitude} onChange={(e) => setLongitude(e.target.value)} placeholder="e.g. 81.8463" style={{ width: '100%', padding: '12px 14px', borderRadius: '12px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)', color: 'var(--text-primary)', fontSize: '0.94rem' }} />
                         </div>
                     </div>
 
-                    <hr style={{ border: 'none', borderTop: '1px dashed var(--border-color)', margin: '8px 0' }} />
+                    <hr style={{ border: 'none', borderTop: '1px dashed var(--border-color)', margin: '4px 0' }} />
 
                     {/* Facilities Section */}
                     <div>
-                        <h3 style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: '16px', color: 'var(--text-primary)' }}>Mosque Facilities</h3>
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                            <label style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer', fontSize: '0.95rem' }}>
-                                <input type="checkbox" name="wudu" style={{ width: '18px', height: '18px', accentColor: 'var(--primary-color)' }} />
-                                <Droplets size={18} color="var(--primary-color)" /> Wudu Area
+                        <h3 style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: '14px', color: 'var(--text-primary)' }}>Available Facilities</h3>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: '14px' }}>
+                            <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontSize: '0.92rem', color: 'var(--text-secondary)' }}>
+                                <input type="checkbox" name="wudu" style={{ width: '18px', height: '18px', accentColor: 'var(--primary-color-light)' }} />
+                                <Droplets size={16} color="var(--primary-color-light)" /> Wudu Area
                             </label>
-                            <label style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer', fontSize: '0.95rem' }}>
-                                <input type="checkbox" name="womens" style={{ width: '18px', height: '18px', accentColor: 'var(--primary-color)' }} />
-                                <Users size={18} color="var(--primary-color)" /> Women's Area
+                            <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontSize: '0.92rem', color: 'var(--text-secondary)' }}>
+                                <input type="checkbox" name="womens" style={{ width: '18px', height: '18px', accentColor: 'var(--primary-color-light)' }} />
+                                <Users size={16} color="var(--primary-color-light)" /> Women's Section
                             </label>
-                            <label style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer', fontSize: '0.95rem' }}>
-                                <input type="checkbox" name="ac" style={{ width: '18px', height: '18px', accentColor: 'var(--primary-color)' }} />
-                                <Wind size={18} color="var(--primary-color)" /> Air Conditioning
+                            <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontSize: '0.92rem', color: 'var(--text-secondary)' }}>
+                                <input type="checkbox" name="ac" style={{ width: '18px', height: '18px', accentColor: 'var(--primary-color-light)' }} />
+                                <Wind size={16} color="var(--primary-color-light)" /> Air Conditioning
                             </label>
-                            <label style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer', fontSize: '0.95rem' }}>
-                                <input type="checkbox" name="wheelchair" style={{ width: '18px', height: '18px', accentColor: 'var(--primary-color)' }} />
-                                <Accessibility size={18} color="var(--primary-color)" /> Chair
+                            <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontSize: '0.92rem', color: 'var(--text-secondary)' }}>
+                                <input type="checkbox" name="wheelchair" style={{ width: '18px', height: '18px', accentColor: 'var(--primary-color-light)' }} />
+                                <Accessibility size={16} color="var(--primary-color-light)" /> Wheelchair Access
                             </label>
-                            <label style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer', fontSize: '0.95rem' }}>
-                                <input type="checkbox" name="parking" style={{ width: '18px', height: '18px', accentColor: 'var(--primary-color)' }} />
-                                <ParkingCircle size={18} color="var(--primary-color)" /> Parking
+                            <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontSize: '0.92rem', color: 'var(--text-secondary)' }}>
+                                <input type="checkbox" name="parking" style={{ width: '18px', height: '18px', accentColor: 'var(--primary-color-light)' }} />
+                                <ParkingCircle size={16} color="var(--primary-color-light)" /> Parking
                             </label>
-                            <label style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer', fontSize: '0.95rem' }}>
-                                <input type="checkbox" name="library" style={{ width: '18px', height: '18px', accentColor: 'var(--primary-color)' }} />
-                                <BookOpen size={18} color="var(--primary-color)" /> Library
+                            <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontSize: '0.92rem', color: 'var(--text-secondary)' }}>
+                                <input type="checkbox" name="library" style={{ width: '18px', height: '18px', accentColor: 'var(--primary-color-light)' }} />
+                                <BookOpen size={16} color="var(--primary-color-light)" /> Library
                             </label>
                         </div>
                     </div>
 
-                    <button type="submit" className="btn-primary" disabled={loading} style={{ width: '100%', marginTop: '16px', padding: '14px', fontSize: '1rem' }}>
-                        {loading ? 'Submitting Registration...' : 'Submit for Review'}
+                    <button type="submit" className="btn-primary" disabled={loading} style={{ width: '100%', marginTop: '12px', padding: '15px', fontSize: '1.02rem', borderRadius: 'var(--border-radius)' }}>
+                        {loading ? 'Submitting Registration...' : 'Submit Mosque for Review'}
                     </button>
-                    <p style={{ textAlign: 'center', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                        By submitting, you confirm the provided details are accurate.
+                    <p style={{ textAlign: 'center', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+                        By submitting, you confirm that all information provided is accurate and truthful.
                     </p>
                 </form>
             </div>

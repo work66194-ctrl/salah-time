@@ -1,12 +1,13 @@
 .container {
-    padding: 0;
+    padding: 0 0 40px;
     animation: fadeIn 0.4s ease-out;
-    max-width: 1000px;
+    max-width: 1040px;
     margin: 0 auto;
+    position: relative;
 }
 
 .mapHeader {
-    height: 300px;
+    height: 320px;
     width: 100%;
     position: relative;
     background: var(--surface-color);
@@ -14,20 +15,21 @@
 }
 
 .headerContent {
-    padding: 24px 20px;
+    padding: 28px 24px;
     background: var(--bg-color);
-    border-radius: 24px 24px 0 0;
-    margin-top: -24px;
+    border-radius: 28px 28px 0 0;
+    margin-top: -28px;
     position: relative;
     z-index: 10;
-    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.05);
+    box-shadow: 0 -6px 25px rgba(0, 0, 0, 0.15);
 }
 
 .title {
-    font-size: 1.8rem;
-    font-weight: 700;
+    font-size: 2.1rem;
+    font-weight: 800;
     color: var(--text-primary);
-    margin-bottom: 4px;
+    margin-bottom: 6px;
+    letter-spacing: -0.5px;
 }
 
 .address {
@@ -35,15 +37,15 @@
     align-items: flex-start;
     gap: 8px;
     color: var(--text-secondary);
-    font-size: 0.95rem;
-    line-height: 1.4;
-    margin-bottom: 20px;
+    font-size: 0.98rem;
+    line-height: 1.5;
+    margin-bottom: 24px;
 }
 
 .actionRow {
     display: flex;
-    gap: 12px;
-    margin-bottom: 24px;
+    gap: 14px;
+    margin-bottom: 28px;
 }
 
 .actionBtn {
@@ -54,33 +56,33 @@
     flex: 1;
     background: var(--surface-color);
     border: 1px solid var(--border-color);
-    padding: 12px 16px;
+    padding: 13px 20px;
     border-radius: var(--border-radius);
     color: var(--text-primary);
     font-weight: 600;
-    font-size: 0.95rem;
+    font-size: 0.96rem;
     cursor: pointer;
     transition: all 0.2s ease;
     box-shadow: var(--shadow-sm);
 }
 
 .actionBtn:hover {
-    background: var(--bg-color);
-    border-color: var(--primary-color);
-    color: var(--primary-color);
-    transform: translateY(-1px);
+    background: rgba(4, 122, 85, 0.1);
+    border-color: rgba(4, 122, 85, 0.4);
+    color: var(--primary-color-light);
+    transform: translateY(-2px);
     box-shadow: var(--shadow-md);
 }
 
 .actionBtn svg {
-    color: var(--primary-color);
+    color: var(--primary-color-light);
 }
 
 .facilitiesGrid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
     gap: 12px;
-    margin-bottom: 30px;
+    margin-bottom: 28px;
 }
 
 .facilityBadge {
@@ -89,25 +91,27 @@
     gap: 8px;
     background: var(--surface-color);
     border: 1px solid var(--border-color);
-    padding: 10px 12px;
+    padding: 10px 14px;
     border-radius: var(--border-radius-sm);
-    font-size: 0.85rem;
+    font-size: 0.88rem;
     color: var(--text-secondary);
+    font-weight: 500;
     box-shadow: var(--shadow-sm);
 }
 
 .facilityBadge svg {
-    color: var(--primary-color);
+    color: var(--primary-color-light);
+    flex-shrink: 0;
 }
 
 .section {
-    margin-bottom: 24px;
-    padding: 0 20px;
+    margin-bottom: 28px;
+    padding: 0 24px;
 }
 
 .sectionTitle {
-    font-size: 1.25rem;
-    font-weight: 600;
+    font-size: 1.3rem;
+    font-weight: 700;
     margin-bottom: 16px;
     color: var(--text-primary);
     display: flex;
@@ -125,67 +129,95 @@
 
 .tableHeader {
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    background: rgba(4, 122, 85, 0.05);
-    padding: 12px 16px;
-    font-weight: 600;
-    color: var(--text-secondary);
-    font-size: 0.9rem;
+    grid-template-columns: 1.2fr 1fr 1fr;
+    background: rgba(4, 122, 85, 0.08);
+    padding: 14px 20px;
+    font-weight: 700;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
     border-bottom: 1px solid var(--border-color);
 }
 
 .tableRow {
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    padding: 16px;
+    grid-template-columns: 1.2fr 1fr 1fr;
+    padding: 16px 20px;
     border-bottom: 1px dashed var(--border-color);
     align-items: center;
+    transition: background 0.15s ease;
 }
 
 .tableRow:last-child {
     border-bottom: none;
 }
 
+.tableRow:hover {
+    background: rgba(255, 255, 255, 0.02);
+}
+
 .prayerName {
-    font-weight: 600;
+    font-weight: 700;
+    font-size: 1.05rem;
     color: var(--text-primary);
 }
 
 .timeCol {
     font-variant-numeric: tabular-nums;
     color: var(--text-secondary);
+    font-size: 0.98rem;
 }
 
 .iqamahCol {
     font-variant-numeric: tabular-nums;
-    color: var(--primary-color);
-    font-weight: 700;
+    color: var(--primary-color-light);
+    font-weight: 800;
     font-size: 1.1rem;
+}
+
+.editBtn {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 4px 6px;
+    border-radius: 6px;
+    transition: all 0.15s ease;
+}
+
+.editBtn:hover {
+    color: var(--primary-color-light);
+    background: rgba(4, 122, 85, 0.12);
 }
 
 /* Jumuah and Ramadan Cards */
 .specialCard {
-    background: linear-gradient(135deg, rgba(217, 119, 6, 0.05), rgba(217, 119, 6, 0.15));
-    border: 1px solid rgba(217, 119, 6, 0.2);
+    background: linear-gradient(135deg, rgba(217, 119, 6, 0.08), rgba(217, 119, 6, 0.18));
+    border: 1px solid rgba(217, 119, 6, 0.3);
     border-radius: var(--border-radius);
-    padding: 20px;
+    padding: 22px 24px;
     margin-bottom: 24px;
+    box-shadow: 0 4px 20px rgba(217, 119, 6, 0.05);
 }
 
 .specialCard h3 {
     color: var(--accent-color);
-    font-size: 1.1rem;
+    font-size: 1.15rem;
+    font-weight: 700;
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-bottom: 12px;
+    margin-bottom: 14px;
 }
 
 .specialRow {
     display: flex;
     justify-content: space-between;
-    padding: 8px 0;
-    border-bottom: 1px dashed rgba(217, 119, 6, 0.2);
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px dashed rgba(217, 119, 6, 0.25);
+    font-size: 0.98rem;
 }
 
 .specialRow:last-child {
@@ -194,15 +226,13 @@
 
 .backBtn {
     position: absolute;
-    top: 90px;
-    left: 24px;
+    top: 20px;
+    left: 20px;
     z-index: 100;
-    background: var(--glass-bg);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    border: none;
-    width: 40px;
-    height: 40px;
+    background: var(--surface-color);
+    border: 1px solid var(--border-color);
+    width: 42px;
+    height: 42px;
     border-radius: 50%;
     display: flex;
     align-items: center;
@@ -210,4 +240,127 @@
     box-shadow: var(--shadow-md);
     color: var(--text-primary);
     cursor: pointer;
+    transition: all 0.2s ease;
 }
+
+.backBtn:hover {
+    background: var(--primary-color);
+    color: white;
+    transform: scale(1.05);
+}
+
+/* Modal Overlay & Card */
+.modalOverlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(15, 23, 42, 0.75);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.modalCard {
+    background: var(--surface-color);
+    border: 1px solid var(--border-color);
+    padding: 28px;
+    border-radius: 20px;
+    width: 100%;
+    maxWidth: 420px;
+    position: relative;
+    box-shadow: var(--shadow-lg);
+    animation: slideUp 0.25s ease-out forwards;
+}
+
+.modalCloseBtn {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--text-muted);
+    padding: 4px;
+    border-radius: 8px;
+    transition: color 0.15s ease;
+}
+
+.modalCloseBtn:hover {
+    color: var(--text-primary);
+}
+
+.modalTitle {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: 6px;
+}
+
+.modalSubtitle {
+    color: var(--text-secondary);
+    font-size: 0.92rem;
+    margin-bottom: 20px;
+    line-height: 1.5;
+}
+
+.formGroup {
+    margin-bottom: 18px;
+}
+
+.formLabel {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.timeDisplayBox {
+    padding: 12px 14px;
+    background: var(--bg-color);
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    color: var(--text-secondary);
+    font-weight: 600;
+}
+
+.timeInput {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    outline: none;
+    background: var(--bg-color);
+    color: var(--text-primary);
+    font-size: 1rem;
+    transition: border-color 0.15s ease;
+}
+
+.timeInput:focus {
+    border-color: var(--primary-color-light);
+}
+
+.successBox {
+    text-align: center;
+    padding: 24px 12px;
+}
+
+.successBox h3 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: 8px;
+}
+
+.successBox p {
+    color: var(--text-secondary);
+    font-size: 0.95rem;
+}

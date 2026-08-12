@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS public.mosques (
   address text NOT NULL,
   latitude double precision,
   longitude double precision,
+  google_maps_link text,
   is_approved boolean DEFAULT false,
   created_at timestamp with time zone DEFAULT timezone('utc'::text, now()) NOT NULL
 );
@@ -64,6 +65,12 @@ CREATE TABLE IF NOT EXISTS public.time_suggestions (
   created_at timestamp with time zone DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
+-- Grant table permissions to anon, authenticated, and service_role
+GRANT ALL ON TABLE public.mosques TO anon, authenticated, service_role;
+GRANT ALL ON TABLE public.prayers TO anon, authenticated, service_role;
+GRANT ALL ON TABLE public.facilities TO anon, authenticated, service_role;
+GRANT ALL ON TABLE public.time_suggestions TO anon, authenticated, service_role;
+
 -- Enable Row Level Security (RLS)
 ALTER TABLE public.mosques ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.prayers ENABLE ROW LEVEL SECURITY;
@@ -75,14 +82,17 @@ ALTER TABLE public.time_suggestions ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Anyone can view approved mosques" ON public.mosques;
 DROP POLICY IF EXISTS "Enable insert for mosques" ON public.mosques;
 DROP POLICY IF EXISTS "Enable update for mosques" ON public.mosques;
+DROP POLICY IF EXISTS "Allow public insert for mosques" ON public.mosques;
 
 DROP POLICY IF EXISTS "Anyone can view prayers" ON public.prayers;
 DROP POLICY IF EXISTS "Enable insert for prayers" ON public.prayers;
 DROP POLICY IF EXISTS "Enable update for prayers" ON public.prayers;
+DROP POLICY IF EXISTS "Allow public insert for prayers" ON public.prayers;
 
 DROP POLICY IF EXISTS "Anyone can view facilities" ON public.facilities;
 DROP POLICY IF EXISTS "Enable insert for facilities" ON public.facilities;
 DROP POLICY IF EXISTS "Enable update for facilities" ON public.facilities;
+DROP POLICY IF EXISTS "Allow public insert for facilities" ON public.facilities;
 
 DROP POLICY IF EXISTS "Admins can view their own roles" ON public.mosque_admins;
 
@@ -90,16 +100,16 @@ DROP POLICY IF EXISTS "Anyone can insert time suggestions" ON public.time_sugges
 DROP POLICY IF EXISTS "Anyone can view suggestions" ON public.time_suggestions;
 
 -- Create RLS Policies
-CREATE POLICY "Anyone can view approved mosques" ON public.mosques FOR SELECT USING (is_approved = true);
-CREATE POLICY "Enable insert for mosques" ON public.mosques FOR INSERT WITH CHECK (true);
+CREATE POLICY "Enable select for all mosques" ON public.mosques FOR SELECT TO public USING (true);
+CREATE POLICY "Allow public insert for mosques" ON public.mosques FOR INSERT WITH CHECK (true);
 CREATE POLICY "Enable update for mosques" ON public.mosques FOR UPDATE USING (true) WITH CHECK (true);
 
 CREATE POLICY "Anyone can view prayers" ON public.prayers FOR SELECT USING (true);
-CREATE POLICY "Enable insert for prayers" ON public.prayers FOR INSERT WITH CHECK (true);
+CREATE POLICY "Allow public insert for prayers" ON public.prayers FOR INSERT WITH CHECK (true);
 CREATE POLICY "Enable update for prayers" ON public.prayers FOR UPDATE USING (true) WITH CHECK (true);
 
 CREATE POLICY "Anyone can view facilities" ON public.facilities FOR SELECT USING (true);
-CREATE POLICY "Enable insert for facilities" ON public.facilities FOR INSERT WITH CHECK (true);
+CREATE POLICY "Allow public insert for facilities" ON public.facilities FOR INSERT WITH CHECK (true);
 CREATE POLICY "Enable update for facilities" ON public.facilities FOR UPDATE USING (true) WITH CHECK (true);
 
 CREATE POLICY "Admins can view their own roles" ON public.mosque_admins FOR SELECT USING (auth.uid() = user_id);

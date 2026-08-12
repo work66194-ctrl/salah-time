@@ -1,6 +1,8 @@
 .container {
-    padding: 20px;
+    padding: 24px 20px 48px;
     animation: fadeIn 0.4s ease-out;
+    max-width: 1100px;
+    margin: 0 auto;
 }
 
 .header {
@@ -8,30 +10,75 @@
 }
 
 .title {
-    font-size: 1.6rem;
-    font-weight: 700;
+    font-size: 2rem;
+    font-weight: 800;
     color: var(--text-primary);
+    letter-spacing: -0.5px;
 }
 
 .subtitle {
     color: var(--text-secondary);
-    font-size: 0.95rem;
+    font-size: 0.96rem;
     margin-top: 4px;
+}
+
+/* Metric Cards */
+.metricsGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+    margin-bottom: 28px;
+}
+
+.metricCard {
+    background: var(--surface-color);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+    padding: 20px;
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.metricIcon {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    background: rgba(4, 122, 85, 0.12);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--primary-color-light);
+}
+
+.metricValue {
+    font-size: 1.8rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    line-height: 1.1;
+}
+
+.metricLabel {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    font-weight: 600;
+    margin-top: 2px;
 }
 
 .section {
     background: var(--surface-color);
     border-radius: var(--border-radius);
-    padding: 24px 20px;
+    padding: 24px 24px;
     box-shadow: var(--shadow-sm);
     border: 1px solid var(--border-color);
     margin-bottom: 24px;
 }
 
 .sectionTitle {
-    font-size: 1.2rem;
-    font-weight: 600;
-    margin-bottom: 16px;
+    font-size: 1.25rem;
+    font-weight: 700;
+    margin-bottom: 20px;
     color: var(--text-primary);
     display: flex;
     align-items: center;
@@ -72,56 +119,58 @@
     border: 1px solid var(--border-color);
     background: var(--surface-color);
     color: var(--text-primary);
-    font-size: 1rem;
+    font-size: 0.98rem;
     font-family: inherit;
     font-variant-numeric: tabular-nums;
 }
 
 .formInput:focus {
     outline: none;
-    border-color: var(--primary-color);
-    box-shadow: 0 0 0 3px rgba(4, 122, 85, 0.1);
+    border-color: var(--primary-color-light);
+    box-shadow: 0 0 0 3px rgba(4, 122, 85, 0.15);
 }
 
 .prayerNameLabel {
     grid-column: 1 / -1;
     font-weight: 700;
-    color: var(--primary-color);
+    color: var(--primary-color-light);
     margin-bottom: -8px;
 }
 
 .facilitiesGrid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 14px;
 }
 
 .checkboxLabel {
     display: flex;
     align-items: center;
     gap: 10px;
-    font-size: 0.95rem;
+    font-size: 0.92rem;
     cursor: pointer;
-    padding: 12px;
+    padding: 12px 14px;
     border: 1px solid var(--border-color);
     border-radius: var(--border-radius-sm);
+    background: var(--bg-color);
     transition: all 0.2s;
 }
 
 .checkboxLabel:hover {
-    background: var(--bg-color);
+    border-color: rgba(4, 122, 85, 0.3);
 }
 
 .checkboxLabel input[type="checkbox"] {
     width: 18px;
     height: 18px;
-    accent-color: var(--primary-color);
+    accent-color: var(--primary-color-light);
     cursor: pointer;
 }
 
 .saveBtn {
     width: 100%;
     padding: 16px;
-    font-size: 1.1rem;
+    font-size: 1.05rem;
     margin-top: 10px;
-}
+    border-radius: var(--border-radius);
+}

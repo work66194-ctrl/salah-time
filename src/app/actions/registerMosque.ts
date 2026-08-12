@@ -1,9 +1,9 @@
 'use server';
 
 import { createClient } from '@supabase/supabase-js';
+import crypto from 'crypto';
 
 // Initialize a Supabase client with the SERVICE ROLE KEY
-// This allows the server action to bypass RLS and insert data without a user session
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
@@ -21,6 +21,7 @@ export async function submitMosqueRegistration(formData: FormData) {
         const address = formData.get('address') as string;
         const latitude = formData.get('latitude') as string;
         const longitude = formData.get('longitude') as string;
+        const google_maps_link = formData.get('google_maps_link') as string;
 
         // Facilities Checkboxes
         const has_wudu_area = formData.get('wudu') === 'on';
@@ -34,22 +35,35 @@ export async function submitMosqueRegistration(formData: FormData) {
             return { error: 'Name, area, and address are required fields.' };
         }
 
+        // Generate a new UUID on the server
+        const mosqueId = crypto.randomUUID();
+
+        const insertPayload: any = {
+            id: mosqueId,
+            name,
+            area,
+            address,
+            latitude: latitude ? parseFloat(latitude) : null,
+            longitude: longitude ? parseFloat(longitude) : null,
+            google_maps_link: google_maps_link || null,
+            is_approved: false
+        };
+
         // 1. Insert Mosque (Defaults to is_approved: false)
-        const { data: mosque, error: mosqueError } = await supabaseServer
+        let { error: mosqueError } = await supabaseServer
             .from('mosques')
-            .insert({
-                name,
-                area,
-                address,
-                latitude: latitude ? parseFloat(latitude) : null,
-                longitude: longitude ? parseFloat(longitude) : null,
-                is_approved: false
-            })
-            .select()
-            .single();
+            .insert(insertPayload);
+
+        // Fallback: If DB schema doesn't have google_maps_link column yet, retry insert without it
+        if (mosqueError && mosqueError.message.includes('google_maps_link')) {
+            delete insertPayload.google_maps_link;
+            const retry = await supabaseServer
+                .from('mosques')
+                .insert(insertPayload);
+            mosqueError = retry.error;
+        }
 
         if (mosqueError) throw new Error(`Mosque Error: ${mosqueError.message}`);
-        const mosqueId = mosque.id;
 
         // 2. Insert blank Prayers row linked to this mosque
         const { error: prayersError } = await supabaseServer

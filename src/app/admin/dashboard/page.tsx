@@ -7,6 +7,10 @@ import { supabase } from '@/lib/supabase';
 import { getPendingMosques, approveMosque, rejectMosque } from '@/app/actions/approveMosque';
 import { deleteMosque } from '@/app/actions/deleteMosque';
 import { getPendingSuggestions, approveSuggestion, rejectSuggestion } from '@/app/actions/manageSuggestions';
+import { updateMosqueDetails } from '@/app/actions/updateMosqueDetails';
+import { getApprovedMosques } from '@/app/actions/getApprovedMosques';
+import { resolveShortUrl } from '@/app/actions/resolveUrl';
+import { extractCoordinatesFromText } from '@/lib/mapUtils';
 import { format12Hour } from '@/lib/utils';
 import styles from './page.module.css';
 
@@ -31,6 +35,41 @@ export default function AdminDashboard() {
     const [address, setAddress] = useState('');
     const [latitude, setLatitude] = useState('');
     const [longitude, setLongitude] = useState('');
+    const [adminMapLink, setAdminMapLink] = useState('');
+    const [isAdminResolvingLink, setIsAdminResolvingLink] = useState(false);
+    const [adminLinkFeedback, setAdminLinkFeedback] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
+
+    const handleAdminMapLink = async (val: string) => {
+        setAdminMapLink(val);
+        const trimmed = val.trim();
+        if (!trimmed) {
+            setAdminLinkFeedback(null);
+            return;
+        }
+
+        const directCoords = extractCoordinatesFromText(trimmed);
+        if (directCoords) {
+            setLatitude(directCoords.lat);
+            setLongitude(directCoords.lng);
+            setAdminLinkFeedback({ type: 'success', text: `✓ Auto-fetched! Lat: ${directCoords.lat}, Lng: ${directCoords.lng}` });
+            return;
+        }
+
+        if (trimmed.includes('http://') || trimmed.includes('https://') || trimmed.includes('goo.gl') || trimmed.includes('apple.com') || trimmed.includes('maps')) {
+            setIsAdminResolvingLink(true);
+            setAdminLinkFeedback({ type: 'info', text: '🔍 Resolving map link...' });
+            const res = await resolveShortUrl(trimmed);
+            setIsAdminResolvingLink(false);
+
+            if (res.success && res.lat && res.lng) {
+                setLatitude(res.lat);
+                setLongitude(res.lng);
+                setAdminLinkFeedback({ type: 'success', text: `✓ Auto-fetched! Lat: ${res.lat}, Lng: ${res.lng}` });
+            } else {
+                setAdminLinkFeedback({ type: 'error', text: 'Could not extract coordinates automatically.' });
+            }
+        }
+    };
 
     // Form State
     const [prayers, setPrayers] = useState<any>({});
@@ -53,33 +92,25 @@ export default function AdminDashboard() {
         checkAuth();
     }, []);
 
-    // Re-fetch approved mosques whenever user switches to the manage tab
+    // Re-fetch data whenever user switches tabs
     useEffect(() => {
-        if (!loadingAuth && activeTab === 'manage') {
-            fetchMosques();
+        if (!loadingAuth) {
+            if (activeTab === 'manage') fetchMosques();
+            if (activeTab === 'pending') fetchPendingMosques();
+            if (activeTab === 'suggestions') fetchSuggestions();
         }
-    }, [activeTab]);
+    }, [activeTab, loadingAuth]);
 
     const fetchMosques = async () => {
         setLoadingData(true);
-        const { data, error } = await supabase
-            .from('mosques')
-            .select(`
-                id, 
-                name, 
-                area,
-                address,
-                latitude,
-                longitude,
-                prayers (*),
-                facilities (*)
-            `)
-            .eq('is_approved', true)
-            .order('name');
+        const result = await getApprovedMosques();
 
-        if (!error && data && data.length > 0) {
-            setMosques(data);
-            handleSelectMosque(data[0].id, data);
+        if (result.data && result.data.length > 0) {
+            setMosques(result.data);
+            handleSelectMosque(result.data[0].id, result.data);
+        } else {
+            setMosques([]);
+            setActiveMosqueId('');
         }
         setLoadingData(false);
     };
@@ -105,6 +136,10 @@ export default function AdminDashboard() {
             setAddress(m.address || '');
             setLatitude(m.latitude || '');
             setLongitude(m.longitude || '');
+
+            const existingMapLink = m.google_maps_link || (m.latitude && m.longitude ? `https://www.google.com/maps?q=${m.latitude},${m.longitude}` : '');
+            setAdminMapLink(existingMapLink);
+            setAdminLinkFeedback(existingMapLink ? { type: 'info', text: m.google_maps_link ? '✓ Map link loaded from database' : '✓ Generated map link from coordinates' } : null);
 
             const p = Array.isArray(m.prayers) ? m.prayers[0] || {} : m.prayers || {};
             const f = Array.isArray(m.facilities) ? m.facilities[0] || {} : m.facilities || {};
@@ -134,32 +169,17 @@ export default function AdminDashboard() {
         setSaving(true);
         setStatusMsg(null);
 
-        const { error: mError } = await supabase
-            .from('mosques')
-            .update({
-                name: mosqueName,
-                area,
-                address,
-                latitude: latitude ? parseFloat(latitude) : null,
-                longitude: longitude ? parseFloat(longitude) : null
-            })
-            .eq('id', activeMosqueId);
-
-        const { error: pError } = await supabase
-            .from('prayers')
-            .update(prayers)
-            .eq('mosque_id', activeMosqueId);
-
-        const { error: fError } = await supabase
-            .from('facilities')
-            .update(facilities)
-            .eq('mosque_id', activeMosqueId);
+        const result = await updateMosqueDetails(
+            activeMosqueId,
+            { name: mosqueName, area, address, latitude, longitude, google_maps_link: adminMapLink },
+            prayers,
+            facilities
+        );
 
         setSaving(false);
 
-        if (pError || fError || mError) {
-            setStatusMsg({ type: 'error', text: `Failed to save: RLS Policy Error. You need to enable UPDATE policies in Supabase.` });
-            console.error(pError || fError || mError);
+        if (result.error) {
+            setStatusMsg({ type: 'error', text: result.error });
         } else {
             setStatusMsg({ type: 'success', text: 'Changes saved successfully!' });
             setTimeout(() => setStatusMsg(null), 3000);
@@ -278,11 +298,45 @@ export default function AdminDashboard() {
             <header className={styles.header} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
                 <div>
                     <h1 className={styles.title}>Admin Dashboard</h1>
+                    <p className={styles.subtitle}>Manage mosque profiles, review submissions, and approve time suggestions</p>
                 </div>
-                <button onClick={handleLogout} style={{ color: 'var(--text-muted)', display: 'flex', gap: '6px', alignItems: 'center', fontSize: '0.9rem', padding: '8px', background: 'transparent', border: 'none', cursor: 'pointer' }}>
+                <button onClick={handleLogout} style={{ color: 'var(--text-muted)', display: 'flex', gap: '6px', alignItems: 'center', fontSize: '0.9rem', padding: '8px 12px', background: 'var(--surface-color)', border: '1px solid var(--border-color)', borderRadius: '8px', cursor: 'pointer' }}>
                     <LogOut size={18} /> Logout
                 </button>
             </header>
+
+            {/* Metrics Overview Cards */}
+            <div className={styles.metricsGrid}>
+                <div className={styles.metricCard}>
+                    <div className={styles.metricIcon}>
+                        <Layers size={24} />
+                    </div>
+                    <div>
+                        <div className={styles.metricValue}>{mosques.length}</div>
+                        <div className={styles.metricLabel}>Approved Mosques</div>
+                    </div>
+                </div>
+
+                <div className={styles.metricCard}>
+                    <div className={styles.metricIcon} style={{ background: 'rgba(239, 68, 68, 0.12)', color: '#EF4444' }}>
+                        <ClipboardList size={24} />
+                    </div>
+                    <div>
+                        <div className={styles.metricValue}>{pendingMosques.length}</div>
+                        <div className={styles.metricLabel}>Pending Registrations</div>
+                    </div>
+                </div>
+
+                <div className={styles.metricCard}>
+                    <div className={styles.metricIcon} style={{ background: 'rgba(245, 158, 11, 0.12)', color: '#F59E0B' }}>
+                        <Clock size={24} />
+                    </div>
+                    <div>
+                        <div className={styles.metricValue}>{pendingSuggestions.length}</div>
+                        <div className={styles.metricLabel}>Time Change Requests</div>
+                    </div>
+                </div>
+            </div>
 
             {/* Scrollable Tabs Wrapper for Mobile */}
             <div style={{ display: 'flex', gap: '8px', marginBottom: '24px', borderBottom: '2px solid var(--border-color)', paddingBottom: '0', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
@@ -342,11 +396,16 @@ export default function AdminDashboard() {
                                 <select
                                     value={activeMosqueId}
                                     onChange={(e) => handleSelectMosque(e.target.value)}
-                                    style={{ padding: '8px 36px 8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--surface-color)', color: 'var(--primary-color)', fontWeight: 600, fontSize: '1rem', cursor: 'pointer', appearance: 'none' }}
+                                    disabled={mosques.length === 0}
+                                    style={{ padding: '8px 36px 8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--surface-color)', color: 'var(--primary-color-light)', fontWeight: 600, fontSize: '1rem', cursor: 'pointer', appearance: 'none' }}
                                 >
-                                    {mosques.map(m => (
-                                        <option key={m.id} value={m.id}>{m.name} ({m.area})</option>
-                                    ))}
+                                    {mosques.length === 0 ? (
+                                        <option value="">No Approved Mosques</option>
+                                    ) : (
+                                        mosques.map(m => (
+                                            <option key={m.id} value={m.id}>{m.name} ({m.area})</option>
+                                        ))
+                                    )}
                                 </select>
                                 <ChevronDown size={16} color="var(--text-muted)" style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
                             </div>
@@ -370,6 +429,35 @@ export default function AdminDashboard() {
                                     <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, marginBottom: '6px', color: 'var(--text-secondary)' }}>Full Address</label>
                                     <textarea value={address} onChange={(e) => setAddress(e.target.value)} rows={2} style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)', resize: 'vertical', color: 'var(--text-primary)' }} />
                                 </div>
+
+                                <div>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                                        <label style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Google / Apple Maps Link</label>
+                                        {adminMapLink && (
+                                            <a
+                                                href={adminMapLink}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                style={{ fontSize: '0.82rem', color: 'var(--primary-color-light)', fontWeight: 700, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                                            >
+                                                Open Link ↗
+                                            </a>
+                                        )}
+                                    </div>
+                                    <input
+                                        type="text"
+                                        value={adminMapLink}
+                                        placeholder="Paste Google Maps or Apple Maps link..."
+                                        onChange={(e) => handleAdminMapLink(e.target.value)}
+                                        style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)', color: 'var(--text-primary)', fontSize: '0.9rem' }}
+                                    />
+                                    {adminLinkFeedback && (
+                                        <div style={{ marginTop: '6px', fontSize: '0.82rem', fontWeight: 600, color: adminLinkFeedback.type === 'success' ? 'var(--primary-color-light)' : adminLinkFeedback.type === 'error' ? '#EF4444' : '#3B82F6' }}>
+                                            {adminLinkFeedback.text}
+                                        </div>
+                                    )}
+                                </div>
+
                                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                                     <div>
                                         <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, marginBottom: '6px', color: 'var(--text-secondary)' }}>Latitude</label>
@@ -462,6 +550,8 @@ export default function AdminDashboard() {
                                     const enabledFacilities = Object.entries(facilityLabels).filter(([key]) => f[key]);
                                     const isProcessing = approvingId === mosque.id;
 
+                                    const submittedMapLink = mosque.google_maps_link || (mosque.latitude && mosque.longitude ? `https://www.google.com/maps?q=${mosque.latitude},${mosque.longitude}` : null);
+
                                     return (
                                         <div key={mosque.id} className="card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
                                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
@@ -469,6 +559,18 @@ export default function AdminDashboard() {
                                                     <h3 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0 }}>{mosque.name}</h3>
                                                     <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginTop: '4px' }}>📍 {mosque.area}</p>
                                                     <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '4px' }}>{mosque.address}</p>
+                                                    {submittedMapLink && (
+                                                        <div style={{ marginTop: '8px' }}>
+                                                            <a
+                                                                href={submittedMapLink}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', fontWeight: 700, color: 'var(--primary-color-light)', background: 'rgba(4, 122, 85, 0.1)', padding: '4px 10px', borderRadius: '8px', textDecoration: 'none' }}
+                                                            >
+                                                                🗺️ View Map Location ↗
+                                                            </a>
+                                                        </div>
+                                                    )}
                                                     {mosque.latitude && mosque.longitude && (
                                                         <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: '4px', fontFamily: 'monospace' }}>
                                                             {mosque.latitude}, {mosque.longitude}

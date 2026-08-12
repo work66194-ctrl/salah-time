@@ -5,6 +5,7 @@ export interface Mosque {
     address: string;
     latitude?: number;
     longitude?: number;
+    google_maps_link?: string;
     is_approved: boolean;
 }
 

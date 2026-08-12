@@ -4,19 +4,47 @@ import { createClient } from '@supabase/supabase-js';
 
 const getServiceClient = () => {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
     return createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
 };
 
 export async function getPendingMosques() {
-    const supabase = getServiceClient();
-    const { data, error } = await supabase
-        .from('mosques')
-        .select('id, name, area, address, latitude, longitude, created_at, facilities (*)')
-        .eq('is_approved', false)
-        .order('created_at', { ascending: false });
-    if (error) return { error: error.message, data: [] };
-    return { data: data || [] };
+    try {
+        const supabase = getServiceClient();
+        const { data: mosquesData, error: mosquesError } = await supabase
+            .from('mosques')
+            .select('*')
+            .eq('is_approved', false)
+            .order('created_at', { ascending: false });
+
+        if (mosquesError) {
+            console.error("getPendingMosques error:", mosquesError);
+            return { error: mosquesError.message, data: [] };
+        }
+
+        if (!mosquesData || mosquesData.length === 0) {
+            return { data: [] };
+        }
+
+        const mosqueIds = mosquesData.map(m => m.id);
+        const { data: facilitiesData } = await supabase
+            .from('facilities')
+            .select('*')
+            .in('mosque_id', mosqueIds);
+
+        const fullMosques = mosquesData.map(m => {
+            const f = facilitiesData?.filter(fac => fac.mosque_id === m.id) || [];
+            return {
+                ...m,
+                facilities: f
+            };
+        });
+
+        return { data: fullMosques };
+    } catch (err: any) {
+        console.error("getPendingMosques exception:", err);
+        return { error: err.message || 'Failed to fetch pending mosques', data: [] };
+    }
 }
 
 export async function approveMosque(mosqueId: string) {

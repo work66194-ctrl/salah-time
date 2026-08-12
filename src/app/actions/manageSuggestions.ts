@@ -4,30 +4,46 @@ import { createClient } from '@supabase/supabase-js';
 
 const getServiceClient = () => {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
     return createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
 };
 
 export async function getPendingSuggestions() {
-    const supabase = getServiceClient();
+    try {
+        const supabase = getServiceClient();
 
-    const { data, error } = await supabase
-        .from('time_suggestions')
-        .select(`
-            id,
-            mosque_id,
-            prayer_name,
-            suggested_time,
-            status,
-            created_at,
-            mosques ( name, area )
-        `)
-        .eq('status', 'pending')
-        .order('created_at', { ascending: false });
+        const { data: sugData, error: sugError } = await supabase
+            .from('time_suggestions')
+            .select('*')
+            .eq('status', 'pending')
+            .order('created_at', { ascending: false });
 
-    if (error) return { error: error.message, data: [] };
+        if (sugError) {
+            console.error("getPendingSuggestions error:", sugError);
+            return { error: sugError.message, data: [] };
+        }
 
-    return { data: data || [] };
+        if (!sugData || sugData.length === 0) return { data: [] };
+
+        const mosqueIds = Array.from(new Set(sugData.map(s => s.mosque_id)));
+        const { data: mosquesData } = await supabase
+            .from('mosques')
+            .select('id, name, area')
+            .in('id', mosqueIds);
+
+        const fullSuggestions = sugData.map(s => {
+            const m = mosquesData?.find(mosque => mosque.id === s.mosque_id) || { name: 'Unknown Mosque', area: '' };
+            return {
+                ...s,
+                mosques: m
+            };
+        });
+
+        return { data: fullSuggestions };
+    } catch (err: any) {
+        console.error("getPendingSuggestions exception:", err);
+        return { error: err.message || 'Failed to fetch suggestions', data: [] };
+    }
 }
 
 export async function approveSuggestion(suggestionId: string, mosqueId: string, prayerField: string, newTime: string) {

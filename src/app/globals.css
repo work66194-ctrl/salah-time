@@ -64,6 +64,11 @@
   margin: 0;
 }
 
+*:focus-visible {
+  outline: 2px solid var(--primary-color-light);
+  outline-offset: 2px;
+}
+
 input,
 textarea,
 select {
@@ -79,6 +84,26 @@ body {
   color: var(--text-primary);
   font-family: inherit;
   -webkit-font-smoothing: antialiased;
+  scroll-behavior: smooth;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-color);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
 }
 
 a {
@@ -92,6 +117,23 @@ button {
   cursor: pointer;
   font-family: inherit;
   color: inherit;
+}
+
+/* Skeleton Loading Shimmer */
+.skeleton {
+  background: linear-gradient(90deg, var(--border-color) 25%, rgba(255, 255, 255, 0.05) 50%, var(--border-color) 75%);
+  background-size: 200% 100%;
+  animation: skeletonLoading 1.5s infinite;
+  border-radius: var(--border-radius-sm);
+}
+
+@keyframes skeletonLoading {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
 }
 
 /* App Container (Full Width Website) */
@@ -361,12 +403,14 @@ button {
 /* =============================================
    FOOTER STYLES
    ============================================= */
+/* =============================================
+   FOOTER STYLES
+   ============================================= */
 .footer-container {
   background: var(--surface-color);
   border-top: 1px solid var(--border-color);
-  padding: 40px 20px 20px;
+  padding: 48px 24px 24px;
   margin-top: auto;
-  /* Push to bottom if content is short */
   position: relative;
   z-index: 10;
 }
@@ -374,32 +418,58 @@ button {
 .footer-content {
   max-width: 1000px;
   margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 30px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 32px;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 640px) {
   .footer-content {
-    flex-direction: row;
-    justify-content: space-between;
+    grid-template-columns: 2fr 1fr 1fr;
   }
 }
 
-.footer-info h3 {
-  color: var(--primary-color);
-  font-size: 1.4rem;
+@media (min-width: 900px) {
+  .footer-content {
+    grid-template-columns: 2.2fr 1fr 1fr 1.2fr;
+  }
+}
+
+.footer-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin-bottom: 12px;
+}
+
+.footer-logo-icon {
+  background: linear-gradient(135deg, var(--primary-color), var(--primary-color-light));
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.footer-info h3 {
+  color: var(--text-primary);
+  font-size: 1.3rem;
+  font-weight: 700;
 }
 
 .footer-info p {
   color: var(--text-secondary);
   line-height: 1.6;
-  max-width: 300px;
+  font-size: 0.92rem;
+  max-width: 320px;
 }
 
 .footer-links h4 {
-  font-size: 1.1rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
   margin-bottom: 16px;
   color: var(--text-primary);
 }
@@ -408,21 +478,41 @@ button {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .footer-links a {
   color: var(--text-secondary);
+  font-size: 0.9rem;
   transition: color var(--transition-fast);
 }
 
 .footer-links a:hover {
-  color: var(--primary-color);
+  color: var(--primary-color-light);
+}
+
+.admin-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: rgba(4, 122, 85, 0.1);
+  border: 1px solid rgba(4, 122, 85, 0.25);
+  border-radius: var(--border-radius-sm);
+  color: var(--primary-color-light) !important;
+  font-weight: 600;
+  font-size: 0.85rem !important;
+  transition: all var(--transition-fast);
+}
+
+.admin-link:hover {
+  background: var(--primary-color);
+  color: white !important;
 }
 
 .footer-bottom {
   max-width: 1000px;
-  margin: 40px auto 0;
+  margin: 36px auto 0;
   padding-top: 20px;
   border-top: 1px solid var(--border-color);
   display: flex;
@@ -431,7 +521,7 @@ button {
   gap: 8px;
   text-align: center;
   color: var(--text-muted);
-  font-size: 0.9rem;
+  font-size: 0.88rem;
 }
 
 @media (min-width: 768px) {
@@ -444,8 +534,13 @@ button {
 
 .heart-icon {
   color: #EF4444;
-  /* Red color for heart */
   display: inline-block;
   vertical-align: middle;
   margin: 0 4px;
+}
+
+.footer-tagline {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  opacity: 0.8;
 }

@@ -3,13 +3,13 @@
 import { use, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
-import { ChevronLeft, MapPin, Droplets, Wind, ParkingCircle, Accessibility, Users, BookOpen, Clock, Calendar, Moon, Edit2, X, CheckCircle, Navigation, Share2 } from 'lucide-react';
+import { ChevronLeft, MapPin, Droplets, Wind, ParkingCircle, Accessibility, Users, BookOpen, Clock, Calendar, Edit2, X, CheckCircle, Navigation, Share2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { format12Hour } from '@/lib/utils';
 import { submitTimeSuggestion } from '@/app/actions/suggestTime';
 import styles from './page.module.css';
 
-const MosqueMap = dynamic(() => import('@/components/Map'), { ssr: false, loading: () => <div style={{ height: 200, background: '#f8fafc' }}></div> });
+const MosqueMap = dynamic(() => import('@/components/Map'), { ssr: false, loading: () => <div style={{ height: 200, background: 'var(--surface-color)' }}></div> });
 
 export default function MosqueDetail({ params }: { params: Promise<{ id: string }> }) {
     const router = useRouter();
@@ -48,7 +48,7 @@ export default function MosqueDetail({ params }: { params: Promise<{ id: string 
     const handleShare = async () => {
         const shareData = {
             title: `${mosque.name} - Salah Time`,
-            text: `View prayer timings and details for ${mosque.name} in ${mosque.area || 'our directory'}.`,
+            text: `View prayer timings and details for ${mosque.name} in ${mosque.area || 'Prayagraj'}.`,
             url: window.location.href,
         };
 
@@ -66,8 +66,10 @@ export default function MosqueDetail({ params }: { params: Promise<{ id: string 
     };
 
     const handleDirections = () => {
-        if (!mosque.latitude || !mosque.longitude) return;
-        const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${mosque.latitude},${mosque.longitude}`;
+        const query = mosque.latitude && mosque.longitude
+            ? `${mosque.latitude},${mosque.longitude}`
+            : encodeURIComponent(`${mosque.name} ${mosque.area || ''} Prayagraj`);
+        const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${query}`;
         window.open(mapsUrl, '_blank');
     };
 
@@ -95,8 +97,8 @@ export default function MosqueDetail({ params }: { params: Promise<{ id: string 
         fetchMosque();
     }, [id]);
 
-    if (loading) return <div style={{ padding: 40, textAlign: 'center' }}>Loading Mosque Details...</div>;
-    if (!mosque) return <div style={{ padding: 40, textAlign: 'center' }}>Mosque not found</div>;
+    if (loading) return <div style={{ padding: 60, textAlign: 'center', color: 'var(--text-muted)' }}>Loading Mosque Details...</div>;
+    if (!mosque) return <div style={{ padding: 60, textAlign: 'center', color: 'var(--text-muted)' }}>Mosque not found</div>;
 
     const PRAYERS = [
         { name: 'Fajr', adhan: mosque.prayers?.fajr_adhan, iqamah: mosque.prayers?.fajr_iqamah, adhanKey: 'fajr_adhan', iqamahKey: 'fajr_iqamah' },
@@ -108,7 +110,7 @@ export default function MosqueDetail({ params }: { params: Promise<{ id: string 
 
     return (
         <main className={styles.container}>
-            <button className={styles.backBtn} onClick={() => router.back()}>
+            <button className={styles.backBtn} onClick={() => router.back()} aria-label="Go back">
                 <ChevronLeft size={24} />
             </button>
 
@@ -120,35 +122,35 @@ export default function MosqueDetail({ params }: { params: Promise<{ id: string 
             <div className={styles.headerContent}>
                 <h1 className={styles.title}>{mosque.name}</h1>
                 <div className={styles.address}>
-                    <MapPin size={18} style={{ flexShrink: 0, marginTop: 2, color: 'var(--primary-color)' }} />
-                    <span>{mosque.address}</span>
+                    <MapPin size={18} style={{ flexShrink: 0, marginTop: 2, color: 'var(--primary-color-light)' }} />
+                    <span>{mosque.address || mosque.area || 'Prayagraj (Allahabad)'}</span>
                 </div>
 
                 {/* Quick Actions */}
                 <div className={styles.actionRow}>
                     <button onClick={handleDirections} className={styles.actionBtn} aria-label="Get Directions via Google Maps">
                         <Navigation size={18} />
-                        Directions
+                        Get Directions
                     </button>
                     <button onClick={handleShare} className={styles.actionBtn} aria-label="Share Link">
                         <Share2 size={18} />
-                        Share
+                        Share Mosque
                     </button>
                 </div>
 
                 {/* Facilities */}
                 <div className={styles.facilitiesGrid}>
                     {mosque.facilities?.has_wudu_area && <div className={styles.facilityBadge}><Droplets size={16} /> Wudu Area</div>}
-                    {mosque.facilities?.has_womens_area && <div className={styles.facilityBadge}><Users size={16} /> Women's Area</div>}
-                    {mosque.facilities?.has_ac && <div className={styles.facilityBadge}><Wind size={16} /> AC</div>}
-                    {mosque.facilities?.has_parking && <div className={styles.facilityBadge}><ParkingCircle size={16} /> Parking</div>}
-                    {mosque.facilities?.has_wheelchair_access && <div className={styles.facilityBadge}><Accessibility size={16} /> Chair</div>}
-                    {mosque.facilities?.has_library && <div className={styles.facilityBadge}><BookOpen size={16} /> Library</div>}
+                    {mosque.facilities?.has_womens_area && <div className={styles.facilityBadge}><Users size={16} /> Women's Section</div>}
+                    {mosque.facilities?.has_ac && <div className={styles.facilityBadge}><Wind size={16} /> Air Conditioned</div>}
+                    {mosque.facilities?.has_parking && <div className={styles.facilityBadge}><ParkingCircle size={16} /> Parking Space</div>}
+                    {mosque.facilities?.has_wheelchair_access && <div className={styles.facilityBadge}><Accessibility size={16} /> Wheelchair Access</div>}
+                    {mosque.facilities?.has_library && <div className={styles.facilityBadge}><BookOpen size={16} /> Islamic Library</div>}
                 </div>
             </div>
 
             <div className={styles.section}>
-                <h2 className={styles.sectionTitle}><Clock size={20} color="var(--primary-color)" /> Prayer Timetable</h2>
+                <h2 className={styles.sectionTitle}><Clock size={20} color="var(--primary-color-light)" /> Congregation Timetable</h2>
                 <div className={styles.timetable}>
                     <div className={styles.tableHeader}>
                         <div>Prayer</div>
@@ -156,17 +158,17 @@ export default function MosqueDetail({ params }: { params: Promise<{ id: string 
                         <div>Jamat Time</div>
                     </div>
                     {PRAYERS.map(p => (
-                        <div key={p.name} className={styles.tableRow} style={{ flexWrap: 'wrap' }}>
+                        <div key={p.name} className={styles.tableRow}>
                             <div className={styles.prayerName}>{p.name}</div>
                             <div className={styles.timeCol} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                 {format12Hour(p.adhan)}
-                                <button onClick={() => openSuggestModal(`${p.name} Adhan`, p.adhanKey, p.adhan)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '4px' }}>
+                                <button className={styles.editBtn} onClick={() => openSuggestModal(`${p.name} Adhan`, p.adhanKey, p.adhan)} title={`Suggest change for ${p.name} Adhan`}>
                                     <Edit2 size={14} />
                                 </button>
                             </div>
                             <div className={styles.iqamahCol} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                 {format12Hour(p.iqamah)}
-                                <button onClick={() => openSuggestModal(`${p.name} Jamat`, p.iqamahKey, p.iqamah)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '4px' }}>
+                                <button className={styles.editBtn} onClick={() => openSuggestModal(`${p.name} Jamat`, p.iqamahKey, p.iqamah)} title={`Suggest change for ${p.name} Jamat`}>
                                     <Edit2 size={14} />
                                 </button>
                             </div>
@@ -179,13 +181,13 @@ export default function MosqueDetail({ params }: { params: Promise<{ id: string 
                 {/* Jumu'ah Section */}
                 {mosque.prayers?.jumuah_iqamah && (
                     <div className={styles.specialCard}>
-                        <h3><Calendar size={18} /> Jumu'ah (Friday Prayer)</h3>
+                        <h3><Calendar size={18} /> Jumu'ah (Friday Congregation)</h3>
                         {mosque.prayers.jumuah_khutbah && (
                             <div className={styles.specialRow}>
                                 <span>Khutbah Starts</span>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                     <strong>{format12Hour(mosque.prayers.jumuah_khutbah)}</strong>
-                                    <button onClick={() => openSuggestModal("Jumu'ah Khutbah", "jumuah_khutbah", mosque.prayers.jumuah_khutbah)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '4px' }}>
+                                    <button className={styles.editBtn} onClick={() => openSuggestModal("Jumu'ah Khutbah", "jumuah_khutbah", mosque.prayers.jumuah_khutbah)}>
                                         <Edit2 size={14} />
                                     </button>
                                 </div>
@@ -195,66 +197,50 @@ export default function MosqueDetail({ params }: { params: Promise<{ id: string 
                             <span>Jamat Time</span>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                 <strong>{format12Hour(mosque.prayers.jumuah_iqamah)}</strong>
-                                <button onClick={() => openSuggestModal("Jumu'ah Jamat", "jumuah_iqamah", mosque.prayers.jumuah_iqamah)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '4px' }}>
+                                <button className={styles.editBtn} onClick={() => openSuggestModal("Jumu'ah Jamat", "jumuah_iqamah", mosque.prayers.jumuah_iqamah)}>
                                     <Edit2 size={14} />
                                 </button>
                             </div>
                         </div>
                     </div>
                 )}
-
-                {/* Ramadan Section */}
-                {mosque.prayers?.ramadan_taraweeh && (
-                    <div className={styles.specialCard} style={{ background: 'linear-gradient(135deg, rgba(4, 122, 85, 0.05), rgba(4, 122, 85, 0.15))', borderColor: 'rgba(4, 122, 85, 0.2)' }}>
-                        <h3 style={{ color: 'var(--primary-color)' }}><Moon size={18} /> Ramadan Information</h3>
-                        <div className={styles.specialRow}>
-                            <span>Taraweeh Prayer</span>
-                            <strong>{format12Hour(mosque.prayers.ramadan_taraweeh)}</strong>
-                        </div>
-                        {mosque.prayers.ramadan_announcements && (
-                            <div style={{ marginTop: 12, fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
-                                {mosque.prayers.ramadan_announcements}
-                            </div>
-                        )}
-                    </div>
-                )}
             </div>
 
             {/* Suggestion Modal overlay */}
             {isSuggestModalOpen && (
-                <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
-                    <div style={{ background: 'var(--surface-color)', padding: '24px', borderRadius: '16px', width: '100%', maxWidth: '400px', position: 'relative' }}>
-                        <button onClick={() => setIsSuggestModalOpen(false)} style={{ position: 'absolute', top: '16px', right: '16px', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}>
+                <div className={styles.modalOverlay}>
+                    <div className={styles.modalCard}>
+                        <button onClick={() => setIsSuggestModalOpen(false)} className={styles.modalCloseBtn} aria-label="Close modal">
                             <X size={20} />
                         </button>
 
                         {submitSuccess ? (
-                            <div style={{ textAlign: 'center', padding: '20px 0' }}>
-                                <CheckCircle size={48} color="var(--primary-color)" style={{ margin: '0 auto 16px' }} />
-                                <h3 style={{ fontSize: '1.2rem', fontWeight: 600, marginBottom: '8px' }}>Suggestion Submitted!</h3>
-                                <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem' }}>Jazakallah Khair. An admin will review your suggested time.</p>
+                            <div className={styles.successBox}>
+                                <CheckCircle size={48} color="var(--primary-color-light)" style={{ margin: '0 auto 16px' }} />
+                                <h3>Suggestion Submitted!</h3>
+                                <p>Jazakallah Khair. An admin will review your suggested time.</p>
                             </div>
                         ) : (
                             <>
-                                <h3 style={{ fontSize: '1.2rem', fontWeight: 600, marginBottom: '8px' }}>Suggest Time Change</h3>
-                                <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '20px' }}>
+                                <h3 className={styles.modalTitle}>Suggest Time Change</h3>
+                                <p className={styles.modalSubtitle}>
                                     Know a more accurate time for <strong>{suggestField.name}</strong>? Suggest an edit to help the community.
                                 </p>
 
-                                <div style={{ marginBottom: '16px' }}>
-                                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '6px', color: 'var(--text-muted)' }}>Current Time</label>
-                                    <div style={{ padding: '10px 12px', background: 'var(--bg-color)', borderRadius: '8px', border: '1px solid var(--border-color)', color: 'var(--text-secondary)' }}>
+                                <div className={styles.formGroup}>
+                                    <label className={styles.formLabel}>Current Time</label>
+                                    <div className={styles.timeDisplayBox}>
                                         {format12Hour(suggestField.currentLine)}
                                     </div>
                                 </div>
 
-                                <div style={{ marginBottom: '24px' }}>
-                                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '6px' }}>Suggested Time</label>
+                                <div className={styles.formGroup} style={{ marginBottom: 24 }}>
+                                    <label className={styles.formLabel}>Suggested Time</label>
                                     <input
                                         type="time"
                                         value={suggestedTime}
                                         onChange={(e) => setSuggestedTime(e.target.value)}
-                                        style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)' }}
+                                        className={styles.timeInput}
                                     />
                                 </div>
 
@@ -262,7 +248,7 @@ export default function MosqueDetail({ params }: { params: Promise<{ id: string 
                                     onClick={handleSuggestSubmit}
                                     disabled={isSubmitting || !suggestedTime}
                                     className="btn-primary"
-                                    style={{ width: '100%' }}
+                                    style={{ width: '100%', padding: '12px' }}
                                 >
                                     {isSubmitting ? 'Submitting...' : 'Submit Suggestion'}
                                 </button>
