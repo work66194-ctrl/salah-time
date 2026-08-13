@@ -12,6 +12,9 @@ export default function RegisterMosque() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState(false);
+    const [name, setName] = useState('');
+    const [area, setArea] = useState('');
+    const [address, setAddress] = useState('');
     const [mapLink, setMapLink] = useState('');
     const [latitude, setLatitude] = useState('');
     const [longitude, setLongitude] = useState('');
@@ -33,36 +36,51 @@ export default function RegisterMosque() {
             setLongitude(directCoords.lng);
             setStatusFeedback({
                 type: 'success',
-                text: `✓ Location auto-fetched! Lat: ${directCoords.lat}, Lng: ${directCoords.lng}`
+                text: `✓ Coordinates auto-fetched! Lat: ${directCoords.lat}, Lng: ${directCoords.lng}`
             });
-            return;
         }
 
         // 2. Resolve short URLs or redirect URLs via server action (maps.app.goo.gl, goo.gl, maps.apple.com, etc.)
         if (trimmed.includes('http://') || trimmed.includes('https://') || trimmed.includes('goo.gl') || trimmed.includes('apple.com') || trimmed.includes('maps')) {
             setIsResolvingLink(true);
-            setStatusFeedback({ type: 'info', text: '🔍 Resolving link & fetching coordinates...' });
+            setStatusFeedback({ type: 'info', text: '🔍 Resolving link & fetching mosque details...' });
 
             const res = await resolveShortUrl(trimmed);
             setIsResolvingLink(false);
 
-            if (res.success && res.lat && res.lng) {
-                setLatitude(res.lat);
-                setLongitude(res.lng);
-                setStatusFeedback({
-                    type: 'success',
-                    text: `✓ Location auto-fetched! Lat: ${res.lat}, Lng: ${res.lng}`
-                });
+            if (res.success) {
+                if (res.lat) setLatitude(res.lat);
+                if (res.lng) setLongitude(res.lng);
+                if (res.name) setName(res.name);
+                if (res.area) setArea(res.area);
+                if (res.address) setAddress(res.address);
+
+                const fetchedLabels: string[] = [];
+                if (res.name) fetchedLabels.push(`Name: "${res.name}"`);
+                if (res.area) fetchedLabels.push(`Area: "${res.area}"`);
+                if (res.lat && res.lng) fetchedLabels.push(`Coords: ${res.lat}, ${res.lng}`);
+
+                if (fetchedLabels.length > 0) {
+                    setStatusFeedback({
+                        type: 'success',
+                        text: `✓ Auto-fetched! ${fetchedLabels.join(' | ')}`
+                    });
+                } else {
+                    setStatusFeedback({
+                        type: 'error',
+                        text: 'Could not auto-extract details from this link. You can fill out the form manually below.'
+                    });
+                }
             } else {
                 setStatusFeedback({
                     type: 'error',
-                    text: 'Could not auto-extract coordinates from this link. You can type Latitude & Longitude manually below.'
+                    text: 'Could not auto-extract details from this link. You can fill out the form manually below.'
                 });
             }
-        } else {
+        } else if (!directCoords) {
             setStatusFeedback({
                 type: 'info',
-                text: 'Tip: Paste a Google Maps or Apple Maps share link (Mobile or PC) or direct coordinates.'
+                text: 'Tip: Paste a Google Maps or Apple Maps share link (Mobile or PC) to auto-fill details.'
             });
         }
     };
@@ -81,6 +99,12 @@ export default function RegisterMosque() {
         } else if (res.success) {
             setSuccess(true);
             (e.target as HTMLFormElement).reset();
+            setName('');
+            setArea('');
+            setAddress('');
+            setMapLink('');
+            setLatitude('');
+            setLongitude('');
         }
         setLoading(false);
     };
@@ -125,43 +149,13 @@ export default function RegisterMosque() {
                 )}
 
                 <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
-                    {/* Basic Info */}
-                    <div>
-                        <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 700, marginBottom: '8px', color: 'var(--text-primary)' }}>
-                            Mosque Name <span style={{ color: '#EF4444' }}>*</span>
-                        </label>
-                        <div style={{ position: 'relative' }}>
-                            <Building size={18} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                            <input name="name" type="text" required placeholder="e.g. Jama Masjid, Kydganj" style={{ width: '100%', padding: '13px 14px 13px 44px', borderRadius: '12px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)', color: 'var(--text-primary)', fontSize: '0.98rem' }} />
-                        </div>
-                    </div>
-
-                    <div>
-                        <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 700, marginBottom: '8px', color: 'var(--text-primary)' }}>
-                            Area / Neighborhood <span style={{ color: '#EF4444' }}>*</span>
-                        </label>
-                        <div style={{ position: 'relative' }}>
-                            <MapPin size={18} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                            <input name="area" type="text" required placeholder="e.g. Chowk, Civil Lines, Kareli" style={{ width: '100%', padding: '13px 14px 13px 44px', borderRadius: '12px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)', color: 'var(--text-primary)', fontSize: '0.98rem' }} />
-                        </div>
-                    </div>
-
-                    <div>
-                        <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 700, marginBottom: '8px', color: 'var(--text-primary)' }}>
-                            Full Address <span style={{ color: '#EF4444' }}>*</span>
-                        </label>
-                        <textarea name="address" required placeholder="Full street address in Prayagraj..." style={{ width: '100%', padding: '13px 14px', borderRadius: '12px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)', color: 'var(--text-primary)', fontSize: '0.98rem', minHeight: '80px', resize: 'vertical' }} />
-                    </div>
-
-                    <hr style={{ border: 'none', borderTop: '1px dashed var(--border-color)', margin: '4px 0' }} />
-
-                    {/* Maps Link Input & Auto Fetching */}
+                    {/* Maps Link Input — FIRST: paste link to auto-fill everything */}
                     <div>
                         <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 700, marginBottom: '6px', color: 'var(--text-primary)' }}>
                             Google Maps or Apple Maps Link <span style={{ color: '#EF4444' }}>*</span>
                         </label>
                         <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginBottom: '10px', lineHeight: 1.4 }}>
-                            Paste a Google Maps or Apple Maps link (Mobile App or PC Browser) to automatically extract latitude and longitude.
+                            Paste a Google or Apple Maps link to auto-fill the mosque name, area, address and coordinates below.
                         </p>
                         <div style={{ position: 'relative', display: 'flex', gap: '8px' }}>
                             <div style={{ position: 'relative', flex: 1 }}>
@@ -230,6 +224,36 @@ export default function RegisterMosque() {
                                 {statusFeedback.text}
                             </div>
                         )}
+                    </div>
+
+                    <hr style={{ border: 'none', borderTop: '1px dashed var(--border-color)', margin: '4px 0' }} />
+
+                    {/* Auto-filled Mosque Details */}
+                    <div>
+                        <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 700, marginBottom: '8px', color: 'var(--text-primary)' }}>
+                            Mosque Name <span style={{ color: '#EF4444' }}>*</span>
+                        </label>
+                        <div style={{ position: 'relative' }}>
+                            <Building size={18} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+                            <input name="name" type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Jama Masjid, Kydganj" style={{ width: '100%', padding: '13px 14px 13px 44px', borderRadius: '12px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)', color: 'var(--text-primary)', fontSize: '0.98rem' }} />
+                        </div>
+                    </div>
+
+                    <div>
+                        <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 700, marginBottom: '8px', color: 'var(--text-primary)' }}>
+                            Area / Neighborhood <span style={{ color: '#EF4444' }}>*</span>
+                        </label>
+                        <div style={{ position: 'relative' }}>
+                            <MapPin size={18} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+                            <input name="area" type="text" required value={area} onChange={(e) => setArea(e.target.value)} placeholder="e.g. Chowk, Civil Lines, Kareli" style={{ width: '100%', padding: '13px 14px 13px 44px', borderRadius: '12px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)', color: 'var(--text-primary)', fontSize: '0.98rem' }} />
+                        </div>
+                    </div>
+
+                    <div>
+                        <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 700, marginBottom: '8px', color: 'var(--text-primary)' }}>
+                            Full Address <span style={{ color: '#EF4444' }}>*</span>
+                        </label>
+                        <textarea name="address" required value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Full street address in Prayagraj..." style={{ width: '100%', padding: '13px 14px', borderRadius: '12px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)', color: 'var(--text-primary)', fontSize: '0.98rem', minHeight: '80px', resize: 'vertical' }} />
                     </div>
 
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>

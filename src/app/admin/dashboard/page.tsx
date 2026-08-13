@@ -52,24 +52,37 @@ export default function AdminDashboard() {
             setLatitude(directCoords.lat);
             setLongitude(directCoords.lng);
             setAdminLinkFeedback({ type: 'success', text: `✓ Auto-fetched! Lat: ${directCoords.lat}, Lng: ${directCoords.lng}` });
-            return;
         }
 
         if (trimmed.includes('http://') || trimmed.includes('https://') || trimmed.includes('goo.gl') || trimmed.includes('apple.com') || trimmed.includes('maps')) {
             setIsAdminResolvingLink(true);
-            setAdminLinkFeedback({ type: 'info', text: '🔍 Resolving map link...' });
+            setAdminLinkFeedback({ type: 'info', text: '🔍 Resolving map link & fetching details...' });
             const res = await resolveShortUrl(trimmed);
             setIsAdminResolvingLink(false);
 
-            if (res.success && res.lat && res.lng) {
-                setLatitude(res.lat);
-                setLongitude(res.lng);
-                setAdminLinkFeedback({ type: 'success', text: `✓ Auto-fetched! Lat: ${res.lat}, Lng: ${res.lng}` });
+            if (res.success) {
+                if (res.lat) setLatitude(res.lat);
+                if (res.lng) setLongitude(res.lng);
+                if (res.name) setMosqueName(res.name);
+                if (res.area) setArea(res.area);
+                if (res.address) setAddress(res.address);
+
+                const fetchedLabels: string[] = [];
+                if (res.name) fetchedLabels.push(`Name: "${res.name}"`);
+                if (res.area) fetchedLabels.push(`Area: "${res.area}"`);
+                if (res.lat && res.lng) fetchedLabels.push(`Coords: ${res.lat}, ${res.lng}`);
+
+                if (fetchedLabels.length > 0) {
+                    setAdminLinkFeedback({ type: 'success', text: `✓ Auto-fetched! ${fetchedLabels.join(' | ')}` });
+                } else {
+                    setAdminLinkFeedback({ type: 'error', text: 'Could not extract details automatically.' });
+                }
             } else {
-                setAdminLinkFeedback({ type: 'error', text: 'Could not extract coordinates automatically.' });
+                setAdminLinkFeedback({ type: 'error', text: 'Could not extract details automatically.' });
             }
         }
     };
+
 
     // Form State
     const [prayers, setPrayers] = useState<any>({});

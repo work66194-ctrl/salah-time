@@ -126,3 +126,259 @@ export function extractCoordinatesFromText(text: string): ExtractedCoordinates |
     return null;
 }
 
+export interface ExtractedMapDetails {
+    name?: string;
+    area?: string;
+    address?: string;
+    lat?: string;
+    lng?: string;
+}
+
+const KNOWN_PRAYAGRAJ_AREAS = [
+    'Kareli', 'Chowk', 'Civil Lines', 'Kydganj', 'Katra', 'Naini', 'Lukerganj',
+    'Daryabad', 'Atala', 'Rasulpur', 'Mutthiganj', 'Roshan Bagh', 'Sulem Sarai',
+    'Subedarganj', 'Teliyarganj', 'Phaphamau', 'Jhalwa', 'Preetam Nagar', 'Manauri',
+    'Bamrauli', 'Rajrooppur', 'Mauaima', 'Phulpur', 'Handia', 'Meja', 'Soraon',
+    'Karachhana', 'Shankargarh', 'Bahria', 'Holagarh', 'Kaurihar', 'Karchhana',
+    'Shantipuram', 'Tagore Town', 'George Town', 'Allahpur', 'Daraganj', 'Bairhana'
+];
+
+/**
+ * Extracts neighborhood/area from text or address by checking known Prayagraj areas or string segments
+ */
+export function extractAreaFromText(text: string): string | undefined {
+    if (!text) return undefined;
+    
+    // Check known Prayagraj areas (case insensitive)
+    for (const area of KNOWN_PRAYAGRAJ_AREAS) {
+        const regex = new RegExp(`\\b${area}\\b`, 'i');
+        if (regex.test(text)) {
+            return area;
+        }
+    }
+
+    return undefined;
+}
+
+/**
+ * Checks if a string is a generic placeholder or site title rather than a real place/address
+ */
+export function isGenericText(text?: string): boolean {
+    if (!text) return true;
+    const cleaned = text.trim().toLowerCase();
+
+    // Too short to be meaningful
+    if (cleaned.length < 3) return true;
+
+    // Exact match generics
+    const exactGenerics = [
+        'google maps', 'apple maps', 'dynamic link not found', 'maps', 'map',
+        'google map', 'apple map', 'location', 'google', 'apple',
+        'null', 'undefined', 'directions', 'maps - google maps',
+        'google maps - find local businesses'
+    ];
+    if (exactGenerics.includes(cleaned)) return true;
+
+    // Pattern-based generics — reject any string containing these phrases
+    const genericPhrases = [
+        'find local businesses',
+        'get driving directions',
+        'view maps',
+        'google maps',
+        'apple maps',
+        'dynamic link not found',
+        'short url',
+        'not found',
+        'find businesses',
+        'street view',
+        'directions from',
+        'directions to',
+        'see terrain'
+    ];
+    for (const phrase of genericPhrases) {
+        if (cleaned.includes(phrase)) return true;
+    }
+
+    return false;
+}
+
+
+/**
+ * Reverse geocodes latitude and longitude using OpenStreetMap Nominatim API (free, reliable fallback)
+ */
+export async function reverseGeocodeCoords(lat: string, lng: string): Promise<{ area?: string; address?: string }> {
+    try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 3500);
+
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`, {
+            headers: {
+                'User-Agent': 'PrayagrajSalahTimeApp/1.0 (contact@salahtime.org)'
+            },
+            signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+
+        if (!res.ok) return {};
+
+        const data = await res.json();
+        if (!data || !data.address) return {};
+
+        const addr = data.address;
+
+        // Area: suburb > neighbourhood > quarter > residential > subdistrict
+        const suburb = addr.suburb || addr.neighbourhood || addr.quarter || addr.residential || addr.subdistrict;
+        let area = suburb ? (extractAreaFromText(suburb) || suburb) : undefined;
+
+        // Build a clean readable address from individual components
+        const addressParts: string[] = [];
+        if (addr.road) addressParts.push(addr.road);
+        if (suburb) addressParts.push(suburb);
+        if (addr.city || addr.town) addressParts.push(addr.city || addr.town);
+        if (addr.state) addressParts.push(addr.state);
+        if (addr.postcode) addressParts.push(addr.postcode);
+
+        const cleanAddress = addressParts.filter(Boolean).join(', ');
+
+        if (!area && cleanAddress) {
+            area = extractAreaFromText(cleanAddress);
+        }
+
+        return {
+            area: isGenericText(area) ? undefined : area,
+            address: cleanAddress.length > 5 ? cleanAddress : undefined
+        };
+
+    } catch (e) {
+        console.error("Reverse geocoding failed or timed out:", e);
+        return {};
+    }
+}
+
+/**
+ * Extracts complete place details (Name, Area, Address, Lat/Lng) from Google Maps or Apple Maps URLs & HTML
+ */
+export function extractDetailsFromMapUrl(url: string, htmlContent?: string): ExtractedMapDetails {
+    const coords = extractCoordinatesFromText(url) || (htmlContent ? extractCoordinatesFromText(htmlContent) : null);
+    
+    let name: string | undefined = undefined;
+    let address: string | undefined = undefined;
+    let area: string | undefined = undefined;
+
+    // Decode URI
+    let decodedUrl = url;
+    try {
+        decodedUrl = decodeURIComponent(url);
+    } catch {
+        // Fallback
+    }
+
+    // 1. Check Apple Maps query parameters (q, address, ll)
+    try {
+        if (url.includes('apple.com') || decodedUrl.includes('apple.com')) {
+            const urlObj = new URL(url.startsWith('http') ? url : `https://${url}`);
+            const qParam = urlObj.searchParams.get('q');
+            const addressParam = urlObj.searchParams.get('address');
+            
+            if (qParam && !qParam.match(/^-?\d+\.\d+,-?\d+\.\d+$/) && !isGenericText(qParam)) {
+                name = qParam.trim();
+            }
+            if (addressParam && !isGenericText(addressParam)) {
+                address = addressParam.trim();
+            }
+        }
+    } catch {
+        // Ignore URL parse errors
+    }
+
+    // 2. Check Google Maps /place/ path
+    const placeMatch = decodedUrl.match(/\/maps\/place\/([^/@?]+)/i);
+    if (placeMatch && placeMatch[1]) {
+        const placeStr = placeMatch[1].replace(/\+/g, ' ').trim();
+        // Skip if placeStr is just coordinates
+        if (!placeStr.match(/^-?\d+\.\d+,-?\d+\.\d+$/)) {
+            const parts = placeStr.split(',').map(p => p.trim()).filter(Boolean);
+            if (parts.length > 0 && !isGenericText(parts[0])) {
+                if (!name) name = parts[0];
+                if (parts.length > 1) {
+                    address = parts.join(', ');
+                }
+            }
+        }
+    }
+
+    // 3. Extract details from HTML meta tags if provided
+    if (htmlContent) {
+        // Check og:title or <title>
+        const titleMatch = htmlContent.match(/meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i) ||
+            htmlContent.match(/meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i) ||
+            htmlContent.match(/<title[^>]*>([^<]+)<\/title>/i);
+
+        if (titleMatch && titleMatch[1]) {
+            let rawTitle = titleMatch[1]
+                .replace(/\s*-\s*Google Maps/i, '')
+                .replace(/\s*-\s*Apple Maps/i, '')
+                .replace(/\s*\|\s*Google Maps/i, '')
+                .replace(/\s*-\s*Maps/i, '')
+                .trim();
+
+            if (rawTitle && !rawTitle.match(/^-?\d+\.\d+,-?\d+\.\d+$/) && !isGenericText(rawTitle)) {
+                const titleParts = rawTitle.split(',').map(p => p.trim()).filter(Boolean);
+                if (!name && titleParts.length > 0 && !isGenericText(titleParts[0])) {
+                    name = titleParts[0];
+                }
+                if (!address && titleParts.length > 1) {
+                    address = titleParts.join(', ');
+                } else if (!address) {
+                    address = rawTitle;
+                }
+            }
+        }
+
+        // Check og:description for address fallback
+        if (!address || isGenericText(address)) {
+            const descMatch = htmlContent.match(/meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i) ||
+                htmlContent.match(/meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:description["']/i);
+            if (descMatch && descMatch[1]) {
+                const descStr = descMatch[1].replace(/^[★☆\d.\s·]+/, '').trim();
+                if (descStr && descStr.length > 5 && !isGenericText(descStr)) {
+                    address = descStr;
+                }
+            }
+        }
+    }
+
+    // Clean up extracted name & address
+    if (name && isGenericText(name)) name = undefined;
+    if (address && isGenericText(address)) address = undefined;
+
+    if (name) {
+        name = name.replace(/\s*-\s*Google Maps/i, '').replace(/\s*-\s*Apple Maps/i, '').trim();
+    }
+
+    // Determine area
+    if (address && !isGenericText(address)) {
+        area = extractAreaFromText(address);
+    }
+    if (!area && name && !isGenericText(name)) {
+        area = extractAreaFromText(name);
+    }
+    if (!area && address && !isGenericText(address)) {
+        // Fallback: take second part of address if available
+        const addParts = address.split(',').map(p => p.trim());
+        if (addParts.length >= 2 && addParts[1].length < 30 && !isGenericText(addParts[1])) {
+            area = addParts[1];
+        }
+    }
+
+    return {
+        name,
+        area: isGenericText(area) ? undefined : area,
+        address: isGenericText(address) ? undefined : address,
+        lat: coords?.lat,
+        lng: coords?.lng
+    };
+}
+
+
+
