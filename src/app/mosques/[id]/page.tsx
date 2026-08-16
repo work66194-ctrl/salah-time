@@ -7,6 +7,7 @@ import { ChevronLeft, MapPin, Droplets, Wind, ParkingCircle, Accessibility, User
 import { supabase } from '@/lib/supabase';
 import { format12Hour } from '@/lib/utils';
 import { submitTimeSuggestion } from '@/app/actions/suggestTime';
+import SuggestTimeModal from '@/components/SuggestTimeModal';
 import styles from './page.module.css';
 
 const MosqueMap = dynamic(() => import('@/components/Map'), { ssr: false, loading: () => <div style={{ height: 200, background: 'var(--surface-color)' }}></div> });
@@ -21,28 +22,15 @@ export default function MosqueDetail({ params }: { params: Promise<{ id: string 
     // Suggestion Modal State
     const [isSuggestModalOpen, setIsSuggestModalOpen] = useState(false);
     const [suggestField, setSuggestField] = useState({ name: '', key: '', currentLine: '' });
-    const [suggestedTime, setSuggestedTime] = useState('');
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const [submitSuccess, setSubmitSuccess] = useState(false);
 
     const openSuggestModal = (prayerName: string, fieldKey: string, currentTime: string) => {
-        setSuggestField({ name: prayerName, key: fieldKey, currentLine: currentTime || '--:--' });
-        setSuggestedTime(currentTime || '');
-        setSubmitSuccess(false);
+        setSuggestField({ name: prayerName, key: fieldKey, currentLine: currentTime || '' });
         setIsSuggestModalOpen(true);
     };
 
-    const handleSuggestSubmit = async () => {
-        if (!suggestedTime) return;
-        setIsSubmitting(true);
-        const res = await submitTimeSuggestion(mosque.id, suggestField.key, suggestedTime);
-        setIsSubmitting(false);
-        if (res.success) {
-            setSubmitSuccess(true);
-            setTimeout(() => setIsSuggestModalOpen(false), 2500);
-        } else {
-            alert('Failed to submit suggestion: ' + res.error);
-        }
+    const handleSuggestSubmit = async (newTime24: string) => {
+        const res = await submitTimeSuggestion(mosque.id, suggestField.key, newTime24);
+        return res;
     };
 
     const handleShare = async () => {
@@ -206,57 +194,15 @@ export default function MosqueDetail({ params }: { params: Promise<{ id: string 
                 )}
             </div>
 
-            {/* Suggestion Modal overlay */}
-            {isSuggestModalOpen && (
-                <div className={styles.modalOverlay}>
-                    <div className={styles.modalCard}>
-                        <button onClick={() => setIsSuggestModalOpen(false)} className={styles.modalCloseBtn} aria-label="Close modal">
-                            <X size={20} />
-                        </button>
-
-                        {submitSuccess ? (
-                            <div className={styles.successBox}>
-                                <CheckCircle size={48} color="var(--primary-color-light)" style={{ margin: '0 auto 16px' }} />
-                                <h3>Suggestion Submitted!</h3>
-                                <p>Jazakallah Khair. An admin will review your suggested time.</p>
-                            </div>
-                        ) : (
-                            <>
-                                <h3 className={styles.modalTitle}>Suggest Time Change</h3>
-                                <p className={styles.modalSubtitle}>
-                                    Know a more accurate time for <strong>{suggestField.name}</strong>? Suggest an edit to help the community.
-                                </p>
-
-                                <div className={styles.formGroup}>
-                                    <label className={styles.formLabel}>Current Time</label>
-                                    <div className={styles.timeDisplayBox}>
-                                        {format12Hour(suggestField.currentLine)}
-                                    </div>
-                                </div>
-
-                                <div className={styles.formGroup} style={{ marginBottom: 24 }}>
-                                    <label className={styles.formLabel}>Suggested Time</label>
-                                    <input
-                                        type="time"
-                                        value={suggestedTime}
-                                        onChange={(e) => setSuggestedTime(e.target.value)}
-                                        className={styles.timeInput}
-                                    />
-                                </div>
-
-                                <button
-                                    onClick={handleSuggestSubmit}
-                                    disabled={isSubmitting || !suggestedTime}
-                                    className="btn-primary"
-                                    style={{ width: '100%', padding: '12px' }}
-                                >
-                                    {isSubmitting ? 'Submitting...' : 'Submit Suggestion'}
-                                </button>
-                            </>
-                        )}
-                    </div>
-                </div>
-            )}
+            {/* 3D Modern Suggestion Modal */}
+            <SuggestTimeModal
+                isOpen={isSuggestModalOpen}
+                onClose={() => setIsSuggestModalOpen(false)}
+                prayerName={suggestField.name}
+                fieldKey={suggestField.key}
+                currentTimeString={suggestField.currentLine}
+                onSubmit={handleSuggestSubmit}
+            />
 
         </main>
     );

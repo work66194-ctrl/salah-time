@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
-import { Search, Map as MapIcon, List as ListIcon, MapPin, Droplets, Wind, ParkingCircle, Accessibility, ExternalLink, ChevronRight, Users, BookOpen } from 'lucide-react';
+import { Search, Map as MapIcon, List as ListIcon, MapPin, Droplets, Wind, ParkingCircle, Accessibility, ExternalLink, ChevronRight, Users, LayoutTemplate, Navigation2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { getApprovedMosques } from '@/app/actions/getApprovedMosques';
 import { getUpcomingPrayer, format12Hour } from '@/lib/utils';
@@ -17,10 +17,13 @@ const MosqueMap = dynamic(() => import('@/components/Map'), {
 
 export default function MosqueDirectory() {
     const router = useRouter();
-    const [view, setView] = useState<'list' | 'map'>('list');
+    const [view, setView] = useState<'list' | 'map' | 'split' | 'nearby'>('list');
     const [searchQuery, setSearchQuery] = useState('');
     const [mosques, setMosques] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+    const [selectedMosqueId, setSelectedMosqueId] = useState<string | null>(null);
+    const [nearbyState, setNearbyState] = useState<'idle' | 'loading' | 'ready' | 'denied' | 'unsupported'>('idle');
+    const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
 
     useEffect(() => {
         async function fetchMosques() {
@@ -37,6 +40,27 @@ export default function MosqueDirectory() {
         (m.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
         (m.area || '').toLowerCase().includes(searchQuery.toLowerCase())
     );
+
+    const requestNearbyLocation = () => {
+        if (!('geolocation' in navigator)) {
+            setNearbyState('unsupported');
+            return;
+        }
+        setNearbyState('loading');
+        navigator.geolocation.getCurrentPosition(
+            (pos) => {
+                setUserCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+                setNearbyState('ready');
+            },
+            () => setNearbyState('denied'),
+            { timeout: 10000 }
+        );
+    };
+
+    const handleNearbyClick = () => {
+        setView('nearby');
+        if (nearbyState === 'idle') requestNearbyLocation();
+    };
 
     return (
         <main className={styles.container}>
@@ -63,13 +87,25 @@ export default function MosqueDirectory() {
                         className={`${styles.toggleBtn} ${view === 'list' ? styles.active : ''}`}
                         onClick={() => setView('list')}
                     >
-                        <ListIcon size={18} /> List View
+                        <ListIcon size={18} /> List
                     </button>
                     <button
                         className={`${styles.toggleBtn} ${view === 'map' ? styles.active : ''}`}
                         onClick={() => setView('map')}
                     >
-                        <MapIcon size={18} /> Map View
+                        <MapIcon size={18} /> Map
+                    </button>
+                    <button
+                        className={`${styles.toggleBtn} ${view === 'split' ? styles.active : ''}`}
+                        onClick={() => setView('split')}
+                    >
+                        <LayoutTemplate size={18} /> Split
+                    </button>
+                    <button
+                        className={`${styles.toggleBtn} ${view === 'nearby' ? styles.active : ''}`}
+                        onClick={handleNearbyClick}
+                    >
+                        <Navigation2 size={18} /> Nearby
                     </button>
                 </div>
             </div>
@@ -83,6 +119,139 @@ export default function MosqueDirectory() {
                             <div className="skeleton" style={{ width: '80%', height: 20 }} />
                         </div>
                     ))}
+                </div>
+            ) : view === 'split' ? (
+                <div className={styles.splitLayout}>
+                    {/* Split Sidebar */}
+                    <div className={styles.splitSidebar}>
+                        {filteredMosques.length === 0 ? (
+                            <div className={styles.emptyState}>
+                                <h3>No mosques found{searchQuery ? ` matching "${searchQuery}"` : ''}</h3>
+                                <p>Try searching for another area or check your spelling.</p>
+                            </div>
+                        ) : (
+                            filteredMosques.map((mosque) => {
+                                const PRAYERS_ARR = [
+                                    { name: 'Fajr', adhan: mosque.prayers?.fajr_adhan, iqamah: mosque.prayers?.fajr_iqamah },
+                                    { name: 'Dhuhr', adhan: mosque.prayers?.dhuhr_adhan, iqamah: mosque.prayers?.dhuhr_iqamah },
+                                    { name: 'Asr', adhan: mosque.prayers?.asr_adhan, iqamah: mosque.prayers?.asr_iqamah },
+                                    { name: 'Maghrib', adhan: mosque.prayers?.maghrib_adhan, iqamah: mosque.prayers?.maghrib_iqamah },
+                                    { name: 'Isha', adhan: mosque.prayers?.isha_adhan, iqamah: mosque.prayers?.isha_iqamah },
+                                ];
+                                const upcoming = getUpcomingPrayer(PRAYERS_ARR, new Date());
+                                const mapQuery = mosque.latitude && mosque.longitude
+                                    ? `${mosque.latitude},${mosque.longitude}`
+                                    : encodeURIComponent(`${mosque.name} ${mosque.area || ''} Prayagraj`);
+                                const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${mapQuery}`;
+                                const isSelected = selectedMosqueId === mosque.id;
+
+                                return (
+                                    <div
+                                        key={mosque.id}
+                                        className={`${styles.splitCard} ${isSelected ? styles.splitCardSelected : ''}`}
+                                        onClick={() => setSelectedMosqueId(mosque.id)}
+                                        role="button"
+                                        tabIndex={0}
+                                        onKeyDown={(e) => { if (e.key === 'Enter') setSelectedMosqueId(mosque.id); }}
+                                    >
+                                        <div className={styles.splitCardTop}>
+                                            <div>
+                                                <h3 className={styles.splitCardName}>{mosque.name}</h3>
+                                                {mosque.area && (
+                                                    <div className={styles.splitCardArea}>
+                                                        <MapPin size={12} color="var(--primary-color-light)" />
+                                                        {mosque.area}
+                                                    </div>
+                                                )}
+                                            </div>
+                                            {upcoming && (
+                                                <div className={styles.splitTimeBadge}>
+                                                    <span className={styles.splitBadgeLabel}>Next</span>
+                                                    <span className={styles.splitBadgePrayer}>{upcoming.name}</span>
+                                                    <span className={styles.splitBadgeTime}>{format12Hour(upcoming.time)}</span>
+                                                </div>
+                                            )}
+                                        </div>
+                                        <a
+                                            href={mapsUrl}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className={styles.splitMapsBtn}
+                                            onClick={(e) => e.stopPropagation()}
+                                        >
+                                            <ExternalLink size={13} /> Get Directions
+                                        </a>
+                                    </div>
+                                );
+                            })
+                        )}
+                    </div>
+
+                    {/* Split Map */}
+                    <div className={styles.splitMapPane}>
+                        <MosqueMap
+                            mosques={filteredMosques}
+                            height="100%"
+                            selectedMosqueId={selectedMosqueId}
+                            onSelectMosque={setSelectedMosqueId}
+                        />
+                    </div>
+                </div>
+            ) : view === 'nearby' ? (
+                <div className={styles.nearbyContainer}>
+                    {nearbyState === 'loading' && (
+                        <div className={styles.nearbyState}>
+                            <div className={styles.nearbySpinner} />
+                            <p className={styles.nearbyStateTitle}>Getting your location…</p>
+                            <p className={styles.nearbyStateDesc}>Please allow location access when prompted.</p>
+                        </div>
+                    )}
+                    {nearbyState === 'denied' && (
+                        <div className={styles.nearbyState}>
+                            <span className={styles.nearbyStateIcon}>🔒</span>
+                            <p className={styles.nearbyStateTitle}>Location access denied</p>
+                            <p className={styles.nearbyStateDesc}>Please enable location permissions in your browser settings, then try again.</p>
+                            <button className={styles.nearbyRetryBtn} onClick={requestNearbyLocation}>
+                                Try Again
+                            </button>
+                        </div>
+                    )}
+                    {nearbyState === 'unsupported' && (
+                        <div className={styles.nearbyState}>
+                            <span className={styles.nearbyStateIcon}>⚠️</span>
+                            <p className={styles.nearbyStateTitle}>Geolocation not supported</p>
+                            <p className={styles.nearbyStateDesc}>Your browser does not support location services.</p>
+                        </div>
+                    )}
+                    {nearbyState === 'ready' && userCoords && (() => {
+                        const { lat, lng } = userCoords;
+                        const gmapsUrl = `https://www.google.com/maps/search/mosque/@${lat},${lng},15z`;
+                        return (
+                            <>
+                                <div className={styles.nearbyHeader}>
+                                    <div className={styles.nearbyInfo}>
+                                        <Navigation2 size={16} color="var(--primary-color-light)" />
+                                        <span>Centered on your location — mosques from our directory shown as pins</span>
+                                    </div>
+                                    <a
+                                        href={gmapsUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className={styles.nearbyOpenBtn}
+                                    >
+                                        <ExternalLink size={14} /> Live on Google Maps
+                                    </a>
+                                </div>
+                                <div className={styles.nearbyMapWrap}>
+                                    <MosqueMap
+                                        mosques={mosques}
+                                        height="100%"
+                                        autoCenter={true}
+                                    />
+                                </div>
+                            </>
+                        );
+                    })()}
                 </div>
             ) : view === 'map' ? (
                 <MosqueMap mosques={filteredMosques} />

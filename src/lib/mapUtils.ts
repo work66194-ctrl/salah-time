@@ -69,7 +69,16 @@ export function extractCoordinatesFromText(text: string): ExtractedCoordinates |
         if (res) return res;
     }
 
-    // 2. Google Maps exact place pin !3dlat!4dlng (Takes priority over viewport @lat,lng camera center)
+    // 2a. Google Maps mobile share: !2d{lng}!3d{lat} pattern (from pb= params in mobile redirects)
+    // Also handles URL-encoded form: %212d / %213d
+    const d2d3dMatch = decodedTarget.match(/!2d(-?\d+\.\d+)[^!]*!3d(-?\d+\.\d+)/);
+    if (d2d3dMatch) {
+        // !2d = longitude, !3d = latitude
+        const res = processPair(d2d3dMatch[2], d2d3dMatch[1], 'google_2d3d');
+        if (res) return res;
+    }
+
+    // 2b. Google Maps exact place pin !3dlat!4dlng (Takes priority over viewport @lat,lng camera center)
     const dMatch = decodedTarget.match(/!3d(-?\d+\.\d+).*?!4d(-?\d+\.\d+)/) ||
         decodedTarget.match(/!4d(-?\d+\.\d+).*?!3d(-?\d+\.\d+)/);
     if (dMatch) {
@@ -301,7 +310,8 @@ export function extractDetailsFromMapUrl(url: string, htmlContent?: string): Ext
             if (parts.length > 0 && !isGenericText(parts[0])) {
                 if (!name) name = parts[0];
                 if (parts.length > 1) {
-                    address = parts.join(', ');
+                    // Skip parts[0] (the place name) — address starts from parts[1]
+                    address = parts.slice(1).join(', ');
                 }
             }
         }

@@ -317,4 +317,330 @@
         margin-bottom: 0;
     }
 }
-
+
+/* ─── Split View Layout ──────────────────────────────────── */
+.splitLayout {
+    display: grid;
+    grid-template-columns: 360px 1fr;
+    gap: 0;
+    height: calc(100vh - 220px);
+    min-height: 500px;
+    border-radius: var(--border-radius);
+    overflow: hidden;
+    border: 1px solid var(--border-color);
+    box-shadow: var(--shadow-md);
+}
+
+.splitSidebar {
+    overflow-y: auto;
+    background: var(--surface-color);
+    border-right: 1px solid var(--border-color);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-color) transparent;
+}
+
+.splitSidebar::-webkit-scrollbar {
+    width: 5px;
+}
+
+.splitSidebar::-webkit-scrollbar-thumb {
+    background: var(--border-color);
+    border-radius: 4px;
+}
+
+.splitMapPane {
+    position: relative;
+    overflow: hidden;
+}
+
+/* Split Sidebar Cards */
+.splitCard {
+    background: var(--bg-color);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 12px 14px;
+    cursor: pointer;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+    flex-shrink: 0;
+}
+
+.splitCard:hover {
+    border-color: rgba(4, 122, 85, 0.45);
+    box-shadow: 0 2px 8px rgba(4, 122, 85, 0.1);
+    transform: translateY(-1px);
+}
+
+.splitCardSelected {
+    border-color: var(--primary-color-light) !important;
+    background: rgba(4, 122, 85, 0.06) !important;
+    box-shadow: 0 0 0 2px rgba(4, 122, 85, 0.15) !important;
+}
+
+.splitCardTop {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.splitCardName {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: 4px;
+    line-height: 1.3;
+}
+
+.splitCardArea {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+}
+
+.splitTimeBadge {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    flex-shrink: 0;
+    background: rgba(4, 122, 85, 0.09);
+    border: 1px solid rgba(4, 122, 85, 0.2);
+    border-radius: 8px;
+    padding: 5px 9px;
+    min-width: 76px;
+    text-align: right;
+}
+
+.splitBadgeLabel {
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--primary-color-light);
+    line-height: 1;
+    margin-bottom: 2px;
+}
+
+.splitBadgePrayer {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    line-height: 1;
+}
+
+.splitBadgeTime {
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+}
+
+.splitMapsBtn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    padding: 7px;
+    border-radius: 7px;
+    background: #047a55;
+    color: #fff;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background 0.15s ease, opacity 0.15s ease;
+}
+
+.splitMapsBtn:hover {
+    background: #035c40;
+    opacity: 0.95;
+}
+
+/* Responsive: stack on mobile */
+@media (max-width: 700px) {
+    .splitLayout {
+        grid-template-columns: 1fr;
+        grid-template-rows: 280px 1fr;
+        height: calc(100vh - 180px);
+    }
+
+    .splitSidebar {
+        border-right: none;
+        border-bottom: 1px solid var(--border-color);
+        flex-direction: row;
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding: 10px;
+        gap: 10px;
+    }
+
+    .splitCard {
+        min-width: 240px;
+    }
+
+    .splitMapPane {
+        min-height: 0;
+    }
+}
+
+/* ─── Nearby View ──────────────────────────────────────────── */
+.nearbyContainer {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 220px);
+    min-height: 500px;
+    border-radius: var(--border-radius);
+    overflow: hidden;
+    border: 1px solid var(--border-color);
+    box-shadow: var(--shadow-md);
+    background: var(--surface-color);
+}
+
+/* Loading / Error State */
+.nearbyState {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 40px 20px;
+    text-align: center;
+}
+
+.nearbyStateIcon {
+    font-size: 2.5rem;
+    line-height: 1;
+}
+
+.nearbyStateTitle {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.nearbyStateDesc {
+    font-size: 0.88rem;
+    color: var(--text-muted);
+    max-width: 320px;
+    line-height: 1.5;
+}
+
+.nearbyRetryBtn {
+    margin-top: 8px;
+    padding: 9px 22px;
+    background: #047a55;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.nearbyRetryBtn:hover {
+    background: #035c40;
+}
+
+/* Spinner */
+.nearbySpinner {
+    width: 40px;
+    height: 40px;
+    border: 3px solid var(--border-color);
+    border-top-color: #047a55;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+/* Header bar above the iframe */
+.nearbyHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    background: var(--surface-color);
+    border-bottom: 1px solid var(--border-color);
+    gap: 12px;
+    flex-shrink: 0;
+}
+
+.nearbyInfo {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+}
+
+.nearbyOpenBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    background: #047a55;
+    color: #fff;
+    border-radius: 7px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background 0.15s ease;
+    flex-shrink: 0;
+}
+
+.nearbyOpenBtn:hover {
+    background: #035c40;
+}
+
+/* The Google Maps iframe */
+.nearbyIframe {
+    flex: 1;
+    width: 100%;
+    border: none;
+    display: block;
+    min-height: 0;
+}
+
+/* Leaflet map wrapper inside Nearby view */
+.nearbyMapWrap {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+}
+
+.nearbyMapWrap > div {
+    height: 100% !important;
+    border-radius: 0 !important;
+    border: none !important;
+}
+
+@media (max-width: 580px) {
+    .nearbyContainer {
+        height: calc(100vh - 180px);
+    }
+
+    .nearbyHeader {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+
+    .nearbyOpenBtn {
+        width: 100%;
+        justify-content: center;
+    }
+}

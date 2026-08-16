@@ -18,19 +18,21 @@ export default function AdminLogin() {
         setError('');
 
         try {
-            const { error } = await supabase.auth.signInWithPassword({ email, password });
+            const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
             if (error) {
-                // Allow local development login fallback
-                localStorage.setItem('admin_logged_in', 'true');
-                router.push('/admin/dashboard');
+                setError(error.message || 'Invalid email or password. Please check your credentials.');
+                setLoading(false);
                 return;
             }
-            localStorage.setItem('admin_logged_in', 'true');
-            router.push('/admin/dashboard');
+            if (data?.session) {
+                router.push('/admin/dashboard');
+            } else {
+                setError('Login failed. Please try again.');
+                setLoading(false);
+            }
         } catch (err: any) {
-            // Fallback for local development access
-            localStorage.setItem('admin_logged_in', 'true');
-            router.push('/admin/dashboard');
+            setError(err?.message || 'An unexpected error occurred during authentication.');
+            setLoading(false);
         }
     };
 

@@ -1,0 +1,485 @@
+/* ── 3D MODERN SUGGEST TIME MODAL ── */
+
+.overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(8, 14, 26, 0.82);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    animation: backdropFade 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes backdropFade {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+.modal3d {
+    background: linear-gradient(165deg, rgba(28, 38, 54, 0.95) 0%, rgba(15, 23, 42, 0.98) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 28px;
+    width: 100%;
+    max-width: 460px;
+    position: relative;
+    box-shadow: 
+        0 24px 60px rgba(0, 0, 0, 0.6),
+        0 0 0 1px rgba(255, 255, 255, 0.08),
+        inset 0 1px 1px rgba(255, 255, 255, 0.2);
+    padding: 28px 24px;
+    animation: modalPop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    transform-origin: center bottom;
+    color: #f8fafc;
+}
+
+@keyframes modalPop {
+    from {
+        opacity: 0;
+        transform: scale(0.92) translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+/* Mobile Grab Handle */
+.grabHandle {
+    display: none;
+    width: 44px;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.25);
+    margin: -10px auto 16px;
+}
+
+.closeBtn {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #94a3b8;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+.closeBtn:hover {
+    background: rgba(239, 68, 68, 0.2);
+    color: #f87171;
+    border-color: rgba(239, 68, 68, 0.4);
+    transform: scale(1.08);
+}
+
+/* Header */
+.header {
+    text-align: center;
+    margin-bottom: 20px;
+}
+
+.headerBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(5, 150, 105, 0.25));
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    color: #34d399;
+    padding: 5px 14px;
+    border-radius: 999px;
+    font-size: 0.84rem;
+    font-weight: 700;
+    margin-bottom: 10px;
+    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.2);
+}
+
+.title {
+    font-size: 1.45rem;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    color: #ffffff;
+    margin: 0 0 6px;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+}
+
+.subtitle {
+    color: #94a3b8;
+    font-size: 0.88rem;
+    line-height: 1.45;
+    margin: 0;
+}
+
+/* Current Time Info Box (3D Inset Well) */
+.currentBox {
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.4);
+    border-radius: 14px;
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+}
+
+.currentLabel {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.currentTimeVal {
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: #cbd5e1;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 3D Digital Time Clock Display */
+.clockContainer {
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.9) 0%, rgba(20, 29, 46, 0.95) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 20px;
+    padding: 20px 16px;
+    box-shadow: 
+        0 12px 28px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    margin-bottom: 20px;
+}
+
+.clockHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+    padding: 0 4px;
+}
+
+.clockLabel {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+}
+
+.diffBadge {
+    font-size: 0.75rem;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: rgba(16, 185, 129, 0.15);
+    color: #34d399;
+    border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+.diffBadgeNeutral {
+    background: rgba(148, 163, 184, 0.1);
+    color: #94a3b8;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+/* 3D Wheels & Steppers */
+.stepperRow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+}
+
+.digitBlock {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.stepperBtn {
+    width: 44px;
+    height: 34px;
+    border-radius: 10px;
+    background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow: 
+        0 4px 0 #0f172a,
+        0 4px 8px rgba(0, 0, 0, 0.3);
+    color: #f1f5f9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.1s ease;
+    user-select: none;
+}
+
+.stepperBtn:hover {
+    background: linear-gradient(180deg, #475569 0%, #334155 100%);
+    color: #34d399;
+}
+
+.stepperBtn:active {
+    transform: translateY(3px);
+    box-shadow: 
+        0 1px 0 #0f172a,
+        0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.digitCard {
+    width: 68px;
+    height: 64px;
+    background: linear-gradient(180deg, #090d16 0%, #141c2c 100%);
+    border: 1px solid rgba(52, 211, 153, 0.3);
+    border-radius: 14px;
+    box-shadow: 
+        inset 0 2px 8px rgba(0, 0, 0, 0.8),
+        0 0 15px rgba(16, 185, 129, 0.12);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: monospace, var(--font-geist-mono), sans-serif;
+    font-size: 2rem;
+    font-weight: 800;
+    color: #34d399;
+    text-shadow: 0 0 12px rgba(52, 211, 153, 0.5);
+    user-select: none;
+}
+
+.colon {
+    font-size: 2.2rem;
+    font-weight: 800;
+    color: #64748b;
+    margin-top: -6px;
+    user-select: none;
+    animation: blink 2s infinite ease-in-out;
+}
+
+@keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+}
+
+/* AM/PM 3D Toggle */
+.ampmWrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-left: 6px;
+}
+
+.ampmBtn {
+    padding: 8px 14px;
+    border-radius: 10px;
+    font-size: 0.88rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: #1e293b;
+    color: #94a3b8;
+    box-shadow: 0 3px 0 #0f172a;
+    user-select: none;
+}
+
+.ampmBtn:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #0f172a;
+}
+
+.ampmBtnActive {
+    background: linear-gradient(180deg, #10b981 0%, #059669 100%) !important;
+    border-color: #34d399 !important;
+    color: #ffffff !important;
+    box-shadow: 
+        0 3px 0 #047857,
+        0 0 12px rgba(16, 185, 129, 0.4) !important;
+}
+
+/* Quick Adjustment 3D Chips */
+.quickChipsLabel {
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 8px;
+    text-align: center;
+}
+
+.quickChipsRow {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 22px;
+}
+
+.quickChip {
+    padding: 7px 12px;
+    border-radius: 10px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    background: rgba(30, 41, 59, 0.7);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #cbd5e1;
+    cursor: pointer;
+    transition: all 0.12s ease;
+    box-shadow: 0 3px 0 #0f172a;
+    user-select: none;
+}
+
+.quickChip:hover {
+    background: rgba(51, 65, 85, 0.9);
+    border-color: rgba(52, 211, 153, 0.4);
+    color: #34d399;
+}
+
+.quickChip:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #0f172a;
+}
+
+/* 3D Push Button */
+.submitBtn3d {
+    width: 100%;
+    padding: 16px;
+    border-radius: 16px;
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    color: #ffffff;
+    background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+    border: 1px solid #34d399;
+    box-shadow: 
+        0 6px 0 #047857,
+        0 12px 24px rgba(4, 122, 85, 0.45);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    transition: all 0.12s ease;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+.submitBtn3d:hover {
+    background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+    box-shadow: 
+        0 6px 0 #047857,
+        0 14px 28px rgba(16, 185, 129, 0.55);
+}
+
+.submitBtn3d:active {
+    transform: translateY(4px);
+    box-shadow: 
+        0 2px 0 #047857,
+        0 6px 12px rgba(4, 122, 85, 0.3);
+}
+
+.submitBtn3d:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: 0 4px 0 #047857;
+}
+
+/* Success Card */
+.successCard {
+    text-align: center;
+    padding: 30px 10px;
+}
+
+.successIconWrapper {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(5, 150, 105, 0.4));
+    border: 2px solid #34d399;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 18px;
+    box-shadow: 0 0 30px rgba(52, 211, 153, 0.4);
+    animation: successPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+@keyframes successPop {
+    0% { transform: scale(0.5); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+}
+
+.successTitle {
+    font-size: 1.4rem;
+    font-weight: 800;
+    color: #ffffff;
+    margin-bottom: 8px;
+}
+
+.successText {
+    color: #94a3b8;
+    font-size: 0.95rem;
+    line-height: 1.5;
+}
+
+/* ── MOBILE BOTTOM SHEET TRANSFORMATION ── */
+@media (max-width: 600px) {
+    .overlay {
+        align-items: flex-end;
+        padding: 0;
+    }
+
+    .modal3d {
+        border-radius: 28px 28px 0 0;
+        max-width: 100%;
+        padding: 24px 18px 36px;
+        animation: slideUpSheet 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes slideUpSheet {
+        from {
+            transform: translateY(100%);
+        }
+        to {
+            transform: translateY(0);
+        }
+    }
+
+    .grabHandle {
+        display: block;
+    }
+
+    .title {
+        font-size: 1.3rem;
+    }
+
+    .digitCard {
+        width: 58px;
+        height: 58px;
+        font-size: 1.75rem;
+    }
+
+    .stepperBtn {
+        width: 38px;
+        height: 30px;
+    }
+
+    .quickChip {
+        padding: 6px 10px;
+        font-size: 0.78rem;
+    }
+}

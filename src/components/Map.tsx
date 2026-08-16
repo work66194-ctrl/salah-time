@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -63,6 +63,9 @@ const createUserIcon = () => {
 interface MapProps {
     mosques: any[];
     height?: string;
+    selectedMosqueId?: string | null;
+    onSelectMosque?: (id: string) => void;
+    autoCenter?: boolean;
 }
 
 function MapController({
@@ -70,46 +73,78 @@ function MapController({
     userLoc,
     center,
     zoom,
-    userClickedLocate
+    userClickedLocate,
+    autoCenter,
 }: {
     validCoords: [number, number][];
     userLoc: [number, number] | null;
     center: [number, number];
     zoom: number;
     userClickedLocate: boolean;
+    autoCenter?: boolean;
 }) {
     const map = useMap();
 
     useEffect(() => {
-        // Ensure map container calculates correct dimensions (especially after tab switches)
+        // Invalidate size first, then fit bounds AFTER the map knows its true dimensions.
+        // Running fitBounds before invalidateSize causes wrong bounds calculations
+        // (especially when switching tabs), which can cut off mosques at the edges.
         const timer = setTimeout(() => {
             map.invalidateSize();
-        }, 150);
 
-        if (userClickedLocate && userLoc) {
-            map.setView(userLoc, 15, { animate: true });
-            return () => clearTimeout(timer);
-        }
+            // In autoCenter mode (Nearby view): always fly to user location
+            if (autoCenter && userLoc) {
+                map.setView(userLoc, 15, { animate: true });
+                return;
+            }
 
-        if (validCoords.length === 1) {
-            // Single mosque view (e.g. Mosque Details page)
-            map.setView(validCoords[0], 16, { animate: true });
-        } else if (validCoords.length > 1) {
-            // Multiple mosques view (e.g. Mosque Directory map tab)
-            const bounds = L.latLngBounds(validCoords);
-            map.fitBounds(bounds, { padding: [50, 50], maxZoom: 15 });
-        } else {
-            // Default center if no valid mosque coordinates
-            map.setView(center, zoom);
-        }
+            if (userClickedLocate && userLoc) {
+                map.setView(userLoc, 15, { animate: true });
+                return;
+            }
+
+            if (validCoords.length === 1) {
+                // Single mosque view (e.g. Mosque Details page)
+                map.setView(validCoords[0], 16, { animate: true });
+            } else if (validCoords.length > 1) {
+                // Multiple mosques — fit all pins into view with padding
+                const bounds = L.latLngBounds(validCoords);
+                map.fitBounds(bounds, { padding: [60, 60], maxZoom: 15 });
+            } else {
+                // Default center if no valid mosque coordinates
+                map.setView(center, zoom);
+            }
+        }, 200);
 
         return () => clearTimeout(timer);
-    }, [map, validCoords, userLoc, center, zoom, userClickedLocate]);
+    }, [map, validCoords, userLoc, center, zoom, userClickedLocate, autoCenter]);
 
     return null;
 }
 
-export default function MosqueMap({ mosques = [], height = '600px' }: MapProps) {
+function FlyToMarker({
+    selectedMosqueId,
+    markerRefs,
+}: {
+    selectedMosqueId?: string | null;
+    markerRefs: React.MutableRefObject<Record<string, L.Marker>>;
+}) {
+    const map = useMap();
+
+    useEffect(() => {
+        if (!selectedMosqueId) return;
+        const marker = markerRefs.current[selectedMosqueId];
+        if (!marker) return;
+        const latlng = marker.getLatLng();
+        map.flyTo(latlng, Math.max(map.getZoom(), 15), { animate: true, duration: 0.8 });
+        // Delay popup slightly so flyTo animation has started
+        setTimeout(() => marker.openPopup(), 400);
+    }, [selectedMosqueId, map, markerRefs]);
+
+    return null;
+}
+
+export default function MosqueMap({ mosques = [], height = '600px', selectedMosqueId, onSelectMosque, autoCenter }: MapProps) {
     const router = useRouter();
 
     // Prayagraj (Allahabad) Default Center Coordinates
@@ -118,33 +153,39 @@ export default function MosqueMap({ mosques = [], height = '600px' }: MapProps) 
     const [userLoc, setUserLoc] = useState<[number, number] | null>(null);
     const [userClickedLocate, setUserClickedLocate] = useState(false);
 
+    // Ref map to track marker instances by mosque id
+    const markerRefs = useRef<Record<string, L.Marker>>({});
+
     // Memoize marker icons to avoid reinstantiating L.divIcon on every render
     const mosqueIcon = useMemo(() => createMosqueIcon(), []);
     const userIcon = useMemo(() => createUserIcon(), []);
 
-    // Extract valid mosque coordinates & auto-correct swapped lat/lng
-    const validMosques = (mosques || []).map(m => {
-        if (!m || m.latitude == null || m.longitude == null) return null;
-        let lat = parseFloat(m.latitude);
-        let lng = parseFloat(m.longitude);
-        if (isNaN(lat) || isNaN(lng) || (lat === 0 && lng === 0)) return null;
+    // Extract valid mosque coordinates & auto-correct swapped lat/lng — memoized
+    // to prevent MapController's useEffect from re-firing on every render.
+    const validMosques = useMemo(() => {
+        return (mosques || []).map(m => {
+            if (!m || m.latitude == null || m.longitude == null) return null;
+            let lat = parseFloat(m.latitude);
+            let lng = parseFloat(m.longitude);
+            if (isNaN(lat) || isNaN(lng) || (lat === 0 && lng === 0)) return null;
 
-        // Auto-correct if lat & lng were saved swapped in DB (e.g. lat=81.82, lng=25.42 -> lat=25.42, lng=81.82)
-        if (Math.abs(lat) > 50 && Math.abs(lng) <= 50) {
-            const temp = lat;
-            lat = lng;
-            lng = temp;
-        }
+            // Auto-correct if lat & lng were saved swapped in DB (e.g. lat=81.82, lng=25.42 -> lat=25.42, lng=81.82)
+            if (Math.abs(lat) > 50 && Math.abs(lng) <= 50) {
+                const temp = lat;
+                lat = lng;
+                lng = temp;
+            }
 
-        if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+            if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
 
-        return { ...m, latitude: lat, longitude: lng };
-    }).filter(Boolean) as any[];
+            return { ...m, latitude: lat, longitude: lng };
+        }).filter(Boolean) as any[];
+    }, [mosques]);
 
-    const validCoords: [number, number][] = validMosques.map(m => [
-        m.latitude,
-        m.longitude
-    ]);
+    const validCoords: [number, number][] = useMemo(
+        () => validMosques.map(m => [m.latitude, m.longitude] as [number, number]),
+        [validMosques]
+    );
 
     const locateUser = (explicitClick = false) => {
         if ('geolocation' in navigator) {
@@ -169,8 +210,13 @@ export default function MosqueMap({ mosques = [], height = '600px' }: MapProps) 
     };
 
     useEffect(() => {
-        // Fetch location in background without auto-centering away from mosques
-        locateUser(false);
+        if (autoCenter) {
+            // In Nearby mode: fetch location AND immediately center the map on it
+            locateUser(true);
+        } else {
+            // Normal mode: fetch location silently in background (no auto-pan)
+            locateUser(false);
+        }
     }, []);
 
     // Initial center is first mosque coordinate or default Prayagraj center
@@ -189,6 +235,7 @@ export default function MosqueMap({ mosques = [], height = '600px' }: MapProps) 
                     center={center}
                     zoom={13}
                     userClickedLocate={userClickedLocate}
+                    autoCenter={autoCenter}
                 />
 
                 {userLoc && (
@@ -201,12 +248,22 @@ export default function MosqueMap({ mosques = [], height = '600px' }: MapProps) 
                     </Marker>
                 )}
 
+                <FlyToMarker selectedMosqueId={selectedMosqueId} markerRefs={markerRefs} />
+
                 {validMosques.map((mosque) => (
-                    <Marker key={mosque.id} position={[mosque.latitude, mosque.longitude]} icon={mosqueIcon}>
+                    <Marker
+                        key={mosque.id}
+                        position={[mosque.latitude, mosque.longitude]}
+                        icon={mosqueIcon}
+                        ref={(ref) => { if (ref) markerRefs.current[mosque.id] = ref; }}
+                    >
                         <Popup>
-                            <div style={{ padding: '8px', minWidth: '160px' }}>
+                            <div style={{ padding: '8px', minWidth: '180px' }}>
                                 <h3 style={{ fontWeight: 700, fontSize: '1.05rem', marginBottom: '4px', color: '#1e293b' }}>{mosque.name}</h3>
-                                {mosque.area && <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '10px' }}>📍 {mosque.area}</p>}
+                                {mosque.area && <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '6px' }}>📍 {mosque.area}</p>}
+                                <p style={{ fontSize: '0.75rem', color: '#94a3b8', marginBottom: '10px', fontFamily: 'monospace', letterSpacing: '0.02em' }}>
+                                    🗺 {mosque.latitude.toFixed(6)}, {mosque.longitude.toFixed(6)}
+                                </p>
                                 <button
                                     onClick={() => router.push(`/mosques/${mosque.id}`)}
                                     style={{

@@ -21,7 +21,7 @@ export default function RegisterMosque() {
     const [isResolvingLink, setIsResolvingLink] = useState(false);
     const [statusFeedback, setStatusFeedback] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
 
-    const processMapLinkInput = async (val: string) => {
+    const processMapLinkChange = (val: string) => {
         setMapLink(val);
         const trimmed = val.trim();
         if (!trimmed) {
@@ -29,19 +29,41 @@ export default function RegisterMosque() {
             return;
         }
 
-        // 1. Immediate client-side extraction (Google Maps @lat,lng, !3d!4d, Apple Maps ll=, or raw coords)
+        // Instantly handle raw coordinates typed directly (no http)
+        const directCoords = extractCoordinatesFromText(trimmed);
+        if (directCoords && !trimmed.includes('http')) {
+            setLatitude(directCoords.lat);
+            setLongitude(directCoords.lng);
+            setStatusFeedback({
+                type: 'success',
+                text: `✓ Coordinates detected! Lat: ${directCoords.lat}, Lng: ${directCoords.lng}`
+            });
+            return;
+        }
+
+        // For URLs, just show a hint — don't fire server call on every keystroke
+        if (trimmed.includes('http') || trimmed.includes('goo.gl') || trimmed.includes('maps')) {
+            setStatusFeedback({ type: 'info', text: 'Click "Fetch" or paste to auto-fill details.' });
+        }
+    };
+
+    const processMapLinkResolve = async (val: string) => {
+        const trimmed = val.trim();
+        if (!trimmed) return;
+
+        // Try direct coord extraction first (handles full Maps URLs with @lat,lng or !3d!4d)
         const directCoords = extractCoordinatesFromText(trimmed);
         if (directCoords) {
             setLatitude(directCoords.lat);
             setLongitude(directCoords.lng);
             setStatusFeedback({
                 type: 'success',
-                text: `✓ Coordinates auto-fetched! Lat: ${directCoords.lat}, Lng: ${directCoords.lng}`
+                text: `✓ Coordinates extracted! Lat: ${directCoords.lat}, Lng: ${directCoords.lng}`
             });
         }
 
-        // 2. Resolve short URLs or redirect URLs via server action (maps.app.goo.gl, goo.gl, maps.apple.com, etc.)
-        if (trimmed.includes('http://') || trimmed.includes('https://') || trimmed.includes('goo.gl') || trimmed.includes('apple.com') || trimmed.includes('maps')) {
+        // Run full URL resolution — handles short links, mobile share links, etc.
+        if (trimmed.includes('http') || trimmed.includes('https://') || trimmed.includes('goo.gl') || trimmed.includes('apple.com') || trimmed.includes('maps')) {
             setIsResolvingLink(true);
             setStatusFeedback({ type: 'info', text: '🔍 Resolving link & fetching mosque details...' });
 
@@ -56,9 +78,9 @@ export default function RegisterMosque() {
                 if (res.address) setAddress(res.address);
 
                 const fetchedLabels: string[] = [];
+                if (res.lat && res.lng) fetchedLabels.push(`Coords: ${res.lat}, ${res.lng}`);
                 if (res.name) fetchedLabels.push(`Name: "${res.name}"`);
                 if (res.area) fetchedLabels.push(`Area: "${res.area}"`);
-                if (res.lat && res.lng) fetchedLabels.push(`Coords: ${res.lat}, ${res.lng}`);
 
                 if (fetchedLabels.length > 0) {
                     setStatusFeedback({
@@ -68,22 +90,18 @@ export default function RegisterMosque() {
                 } else {
                     setStatusFeedback({
                         type: 'error',
-                        text: 'Could not auto-extract details from this link. You can fill out the form manually below.'
+                        text: 'Could not extract details from this link. Fill in the form manually below.'
                     });
                 }
             } else {
                 setStatusFeedback({
                     type: 'error',
-                    text: 'Could not auto-extract details from this link. You can fill out the form manually below.'
+                    text: 'Could not resolve this link. Fill in the form manually below.'
                 });
             }
-        } else if (!directCoords) {
-            setStatusFeedback({
-                type: 'info',
-                text: 'Tip: Paste a Google Maps or Apple Maps share link (Mobile or PC) to auto-fill details.'
-            });
         }
     };
+
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -166,7 +184,15 @@ export default function RegisterMosque() {
                                     required
                                     value={mapLink}
                                     placeholder="Paste Google Maps or Apple Maps link..."
-                                    onChange={(e) => processMapLinkInput(e.target.value)}
+                                    onChange={(e) => processMapLinkChange(e.target.value)}
+                                    onPaste={(e) => {
+                                        const pasted = e.clipboardData.getData('text');
+                                        if (pasted.trim()) {
+                                            e.preventDefault();
+                                            processMapLinkChange(pasted);
+                                            processMapLinkResolve(pasted);
+                                        }
+                                    }}
                                     style={{
                                         width: '100%',
                                         padding: '13px 14px 13px 44px',
@@ -184,7 +210,7 @@ export default function RegisterMosque() {
                             </div>
                             <button
                                 type="button"
-                                onClick={() => processMapLinkInput(mapLink)}
+                                onClick={() => processMapLinkResolve(mapLink)}
                                 disabled={isResolvingLink || !mapLink.trim()}
                                 style={{
                                     display: 'flex',
