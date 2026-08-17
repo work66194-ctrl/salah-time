@@ -1,11 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft, MapPin, Building, Droplets, Wind, ParkingCircle, Accessibility, Users, BookOpen, Link as LinkIcon, CheckCircle2, ShieldAlert, Sparkles, Loader2 } from 'lucide-react';
 import { submitMosqueRegistration } from '../actions/registerMosque';
 import { resolveShortUrl } from '../actions/resolveUrl';
-import { extractCoordinatesFromText } from '@/lib/mapUtils';
+import { extractCoordinatesFromText, cleanInputMapText } from '@/lib/mapUtils';
 
 export default function RegisterMosque() {
     const router = useRouter();
@@ -21,38 +21,14 @@ export default function RegisterMosque() {
     const [isResolvingLink, setIsResolvingLink] = useState(false);
     const [statusFeedback, setStatusFeedback] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
 
-    const processMapLinkChange = (val: string) => {
-        setMapLink(val);
-        const trimmed = val.trim();
-        if (!trimmed) {
-            setStatusFeedback(null);
-            return;
-        }
-
-        // Instantly handle raw coordinates typed directly (no http)
-        const directCoords = extractCoordinatesFromText(trimmed);
-        if (directCoords && !trimmed.includes('http')) {
-            setLatitude(directCoords.lat);
-            setLongitude(directCoords.lng);
-            setStatusFeedback({
-                type: 'success',
-                text: `✓ Coordinates detected! Lat: ${directCoords.lat}, Lng: ${directCoords.lng}`
-            });
-            return;
-        }
-
-        // For URLs, just show a hint — don't fire server call on every keystroke
-        if (trimmed.includes('http') || trimmed.includes('goo.gl') || trimmed.includes('maps')) {
-            setStatusFeedback({ type: 'info', text: 'Click "Fetch" or paste to auto-fill details.' });
-        }
-    };
+    const resolveDebounceRef = useRef<NodeJS.Timeout | null>(null);
 
     const processMapLinkResolve = async (val: string) => {
-        const trimmed = val.trim();
-        if (!trimmed) return;
+        const cleaned = cleanInputMapText(val);
+        if (!cleaned) return;
 
         // Try direct coord extraction first (handles full Maps URLs with @lat,lng or !3d!4d)
-        const directCoords = extractCoordinatesFromText(trimmed);
+        const directCoords = extractCoordinatesFromText(cleaned);
         if (directCoords) {
             setLatitude(directCoords.lat);
             setLongitude(directCoords.lng);
@@ -63,11 +39,11 @@ export default function RegisterMosque() {
         }
 
         // Run full URL resolution — handles short links, mobile share links, etc.
-        if (trimmed.includes('http') || trimmed.includes('https://') || trimmed.includes('goo.gl') || trimmed.includes('apple.com') || trimmed.includes('maps')) {
+        if (cleaned.includes('http') || cleaned.includes('goo.gl') || cleaned.includes('apple.com') || cleaned.includes('maps')) {
             setIsResolvingLink(true);
-            setStatusFeedback({ type: 'info', text: '🔍 Resolving link & fetching mosque details...' });
+            setStatusFeedback({ type: 'info', text: '🔍 Auto-resolving link & fetching mosque details...' });
 
-            const res = await resolveShortUrl(trimmed);
+            const res = await resolveShortUrl(cleaned);
             setIsResolvingLink(false);
 
             if (res.success) {
@@ -101,6 +77,48 @@ export default function RegisterMosque() {
             }
         }
     };
+
+    const processMapLinkChange = (val: string) => {
+        setMapLink(val);
+        const cleaned = cleanInputMapText(val);
+        if (!cleaned) {
+            setStatusFeedback(null);
+            return;
+        }
+
+        // Clear previous pending debounced resolution
+        if (resolveDebounceRef.current) {
+            clearTimeout(resolveDebounceRef.current);
+        }
+
+        // Instantly handle raw coordinates typed directly (no http)
+        const directCoords = extractCoordinatesFromText(cleaned);
+        if (directCoords && !cleaned.includes('http')) {
+            setLatitude(directCoords.lat);
+            setLongitude(directCoords.lng);
+            setStatusFeedback({
+                type: 'success',
+                text: `✓ Coordinates detected! Lat: ${directCoords.lat}, Lng: ${directCoords.lng}`
+            });
+            return;
+        }
+
+        // Auto-fetch for URLs with a small debounce (handles mobile keyboard pastes and typing seamlessly)
+        if (cleaned.includes('http') || cleaned.includes('goo.gl') || cleaned.includes('maps')) {
+            setStatusFeedback({ type: 'info', text: '🔍 Auto-fetching details from map link...' });
+            resolveDebounceRef.current = setTimeout(() => {
+                processMapLinkResolve(cleaned);
+            }, 400);
+        }
+    };
+
+    useEffect(() => {
+        return () => {
+            if (resolveDebounceRef.current) {
+                clearTimeout(resolveDebounceRef.current);
+            }
+        };
+    }, []);
 
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -185,12 +203,22 @@ export default function RegisterMosque() {
                                     value={mapLink}
                                     placeholder="Paste Google Maps or Apple Maps link..."
                                     onChange={(e) => processMapLinkChange(e.target.value)}
+                                    onBlur={() => {
+                                        const cleaned = cleanInputMapText(mapLink);
+                                        if (cleaned && !latitude && !isResolvingLink) {
+                                            processMapLinkResolve(cleaned);
+                                        }
+                                    }}
                                     onPaste={(e) => {
-                                        const pasted = e.clipboardData.getData('text');
-                                        if (pasted.trim()) {
-                                            e.preventDefault();
-                                            processMapLinkChange(pasted);
-                                            processMapLinkResolve(pasted);
+                                        try {
+                                            const pasted = e.clipboardData?.getData('text');
+                                            if (pasted && pasted.trim()) {
+                                                const cleaned = cleanInputMapText(pasted);
+                                                setMapLink(cleaned);
+                                                processMapLinkResolve(cleaned);
+                                            }
+                                        } catch {
+                                            // fallback to native paste
                                         }
                                     }}
                                     style={{

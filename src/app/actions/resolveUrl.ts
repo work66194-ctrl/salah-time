@@ -1,6 +1,6 @@
 'use server';
 
-import { extractCoordinatesFromText, extractDetailsFromMapUrl, isGenericText, reverseGeocodeCoords } from '@/lib/mapUtils';
+import { extractCoordinatesFromText, extractDetailsFromMapUrl, isGenericText, reverseGeocodeCoords, cleanInputMapText } from '@/lib/mapUtils';
 
 // User-Agents to try for better compatibility with Google's servers
 const USER_AGENTS = [
@@ -131,49 +131,51 @@ function extractCoordsFromHtml(html: string): { lat: string; lng: string } | nul
 
 /**
  * Attempts to fetch a URL and returns the resolved URL + HTML.
- * Strategy:
- *  1. HEAD request to cheaply get the final redirect URL
- *  2. GET with Desktop UA (produces compact ~200KB HTML with clear coord patterns)
- *  3. GET with Mobile UA (produces large ~800KB HTML with different coord format)
- * Returns all results so the caller can pick the best one.
  */
 async function fetchWithFallback(targetUrl: string): Promise<{ finalUrl: string; html: string }> {
-    // Step 1: HEAD request to resolve redirect cheaply
     let resolvedUrl = targetUrl;
-    try {
-        const headRes = await fetch(targetUrl, {
-            method: 'HEAD',
-            redirect: 'follow',
-            headers: { 'User-Agent': USER_AGENTS[0] },
-            signal: AbortSignal.timeout(6000),
-        });
-        if (headRes.url && headRes.url !== targetUrl) {
-            resolvedUrl = headRes.url;
+
+    // Step 0: If it's a short URL, check manual redirect Location header
+    if (targetUrl.includes('goo.gl') || targetUrl.includes('bit.ly') || targetUrl.includes('t.co') || targetUrl.includes('maps.app.')) {
+        try {
+            const manualRes = await fetch(targetUrl, {
+                method: 'GET',
+                redirect: 'manual',
+                headers: { 'User-Agent': USER_AGENTS[0] },
+                signal: AbortSignal.timeout(4000),
+            });
+            const location = manualRes.headers.get('location');
+            if (location) {
+                resolvedUrl = location;
+            }
+        } catch {
+            // ignore
         }
-    } catch {
-        // HEAD failed — proceed with original URL
     }
 
-    // Step 2: GET with Desktop UA first — produces smaller HTML with reliable coord patterns
+    // Step 1: GET with Desktop UA first — produces smaller HTML with reliable coord patterns
     for (const ua of USER_AGENTS) {
         try {
             const response = await fetch(resolvedUrl, {
                 method: 'GET',
                 redirect: 'follow',
-                headers: { 'User-Agent': ua },
-                signal: AbortSignal.timeout(10000),
+                headers: {
+                    'User-Agent': ua,
+                    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                    'Accept-Language': 'en-US,en;q=0.9'
+                },
+                signal: AbortSignal.timeout(8000),
             });
-            const finalUrl = response.url;
+            const finalUrl = response.url || resolvedUrl;
             const html = await response.text();
 
-            // Check if this response actually contains extractable coords
+            // Check if this response contains extractable coords
             const coords = extractCoordsFromHtml(html);
             if (coords) {
-                // Great — this response has usable coordinates, return it
                 return { finalUrl, html };
             }
 
-            // Even without coords from HTML, if it's a valid Maps URL with coords in the URL itself, return it
+            // If it's a valid Maps URL with coords in URL itself
             if (finalUrl.includes('google.com/maps') || finalUrl.includes('apple.com/maps')) {
                 const urlCoords = extractCoordinatesFromText(finalUrl);
                 if (urlCoords) return { finalUrl, html };
@@ -183,24 +185,21 @@ async function fetchWithFallback(targetUrl: string): Promise<{ finalUrl: string;
         }
     }
 
-    // Step 3: Fallback — return whatever the last successful fetch gave us
-    for (const ua of USER_AGENTS) {
-        try {
-            const response = await fetch(resolvedUrl, {
-                method: 'GET',
-                redirect: 'follow',
-                headers: { 'User-Agent': ua },
-                signal: AbortSignal.timeout(12000),
-            });
-            return { finalUrl: response.url, html: await response.text() };
-        } catch {
-            // Try next
-        }
+    // Step 2: Fallback — return whatever the last fetch gave us
+    try {
+        const response = await fetch(resolvedUrl, {
+            method: 'GET',
+            redirect: 'follow',
+            headers: { 'User-Agent': USER_AGENTS[0] },
+            signal: AbortSignal.timeout(10000),
+        });
+        return { finalUrl: response.url || resolvedUrl, html: await response.text() };
+    } catch {
+        // Return original
     }
 
-    return { finalUrl: targetUrl, html: '' };
+    return { finalUrl: resolvedUrl, html: '' };
 }
-
 
 export async function resolveShortUrl(inputUrl: string) {
     try {
@@ -209,13 +208,26 @@ export async function resolveShortUrl(inputUrl: string) {
         }
 
         // Clean input string to extract the URL portion
-        const urlMatch = inputUrl.match(/https?:\/\/[^\s]+/i);
-        const targetUrl = urlMatch ? urlMatch[0] : inputUrl.trim();
+        const cleaned = cleanInputMapText(inputUrl);
+        let targetUrl = cleaned || inputUrl.trim();
+
+        // If targetUrl contains a deep link parameter (e.g. ?link=https%3A%2F%2Fwww.google.com...), decode and use it
+        try {
+            if (targetUrl.includes('link=')) {
+                const parsedUrl = new URL(targetUrl);
+                const deepLink = parsedUrl.searchParams.get('link');
+                if (deepLink && (deepLink.includes('google.com/maps') || deepLink.includes('apple.com'))) {
+                    targetUrl = deepLink;
+                }
+            }
+        } catch {
+            // ignore
+        }
 
         // 1. Initial details extraction from input URL (catches direct google.com/maps links with @lat,lng or !3d!4d)
         let details = extractDetailsFromMapUrl(targetUrl);
 
-        // 2. Fetch URL following redirects — tries Desktop UA first (better coord extraction), Mobile UA as fallback
+        // 2. Fetch URL following redirects
         const { finalUrl, html } = await fetchWithFallback(targetUrl);
 
         // 3. Extract full details from final resolved URL and HTML response body
@@ -232,8 +244,6 @@ export async function resolveShortUrl(inputUrl: string) {
         let finalArea = (resolvedDetails.area && !isGenericText(resolvedDetails.area)) ? resolvedDetails.area : (details.area && !isGenericText(details.area) ? details.area : null);
 
         // 5. Reverse-geocode to fill in address and area ONLY as fallbacks
-        // We do NOT override URL-parsed values — the place name in the URL is more accurate
-        // than Nominatim street data for local mosque addresses.
         if (finalLat && finalLng && (!finalArea || !finalAddress)) {
             const geoResult = await reverseGeocodeCoords(finalLat, finalLng);
             if (geoResult.area && !finalArea) finalArea = geoResult.area;

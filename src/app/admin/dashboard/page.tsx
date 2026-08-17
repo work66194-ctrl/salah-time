@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import {
     Save, LogOut, Clock, Layers, Calendar, CheckCircle, AlertCircle,
@@ -15,7 +15,7 @@ import { updateMosqueDetails } from '@/app/actions/updateMosqueDetails';
 import { getApprovedMosques } from '@/app/actions/getApprovedMosques';
 import { createAdminMosque, CreateAdminMosqueInput } from '@/app/actions/createAdminMosque';
 import { resolveShortUrl } from '@/app/actions/resolveUrl';
-import { extractCoordinatesFromText } from '@/lib/mapUtils';
+import { extractCoordinatesFromText, cleanInputMapText } from '@/lib/mapUtils';
 import { format12Hour } from '@/lib/utils';
 import styles from './page.module.css';
 
@@ -193,44 +193,26 @@ export default function AdminDashboard() {
         );
     }, [mosques, searchQuery]);
 
-    // Google Maps Link Resolving for Active Mosque
-    const handleAdminMapLinkChange = (val: string) => {
-        setAdminMapLink(val);
-        const trimmed = val.trim();
-        if (!trimmed) {
-            setAdminLinkFeedback(null);
-            return;
-        }
-
-        const directCoords = extractCoordinatesFromText(trimmed);
-        if (directCoords && !trimmed.includes('http')) {
-            setLatitude(directCoords.lat);
-            setLongitude(directCoords.lng);
-            setAdminLinkFeedback({ type: 'success', text: `✓ Coordinates detected! Lat: ${directCoords.lat}, Lng: ${directCoords.lng}` });
-            return;
-        }
-
-        if (trimmed.includes('http') || trimmed.includes('goo.gl') || trimmed.includes('maps')) {
-            setAdminLinkFeedback({ type: 'info', text: 'Click "Fetch Coordinates" to extract details.' });
-        }
-    };
+    // Google Maps Link Resolving with Debounce
+    const adminLinkDebounceRef = useRef<NodeJS.Timeout | null>(null);
+    const newLinkDebounceRef = useRef<NodeJS.Timeout | null>(null);
 
     const handleAdminMapLinkResolve = async (val: string) => {
-        const trimmed = val.trim();
-        if (!trimmed) return;
+        const cleaned = cleanInputMapText(val);
+        if (!cleaned) return;
 
-        const directCoords = extractCoordinatesFromText(trimmed);
+        const directCoords = extractCoordinatesFromText(cleaned);
         if (directCoords) {
             setLatitude(directCoords.lat);
             setLongitude(directCoords.lng);
             setAdminLinkFeedback({ type: 'success', text: `✓ Coordinates extracted! Lat: ${directCoords.lat}, Lng: ${directCoords.lng}` });
         }
 
-        if (trimmed.includes('http') || trimmed.includes('goo.gl') || trimmed.includes('apple.com') || trimmed.includes('maps')) {
+        if (cleaned.includes('http') || cleaned.includes('goo.gl') || cleaned.includes('apple.com') || cleaned.includes('maps')) {
             setIsAdminResolvingLink(true);
-            setAdminLinkFeedback({ type: 'info', text: '🔍 Resolving map link...' });
+            setAdminLinkFeedback({ type: 'info', text: '🔍 Auto-resolving map link...' });
 
-            const res = await resolveShortUrl(trimmed);
+            const res = await resolveShortUrl(cleaned);
             setIsAdminResolvingLink(false);
 
             if (res.success) {
@@ -251,22 +233,50 @@ export default function AdminDashboard() {
         }
     };
 
+    const handleAdminMapLinkChange = (val: string) => {
+        setAdminMapLink(val);
+        const cleaned = cleanInputMapText(val);
+        if (!cleaned) {
+            setAdminLinkFeedback(null);
+            return;
+        }
+
+        if (adminLinkDebounceRef.current) {
+            clearTimeout(adminLinkDebounceRef.current);
+        }
+
+        const directCoords = extractCoordinatesFromText(cleaned);
+        if (directCoords && !cleaned.includes('http')) {
+            setLatitude(directCoords.lat);
+            setLongitude(directCoords.lng);
+            setAdminLinkFeedback({ type: 'success', text: `✓ Coordinates detected! Lat: ${directCoords.lat}, Lng: ${directCoords.lng}` });
+            return;
+        }
+
+        if (cleaned.includes('http') || cleaned.includes('goo.gl') || cleaned.includes('maps')) {
+            setAdminLinkFeedback({ type: 'info', text: '🔍 Auto-fetching coordinates...' });
+            adminLinkDebounceRef.current = setTimeout(() => {
+                handleAdminMapLinkResolve(cleaned);
+            }, 400);
+        }
+    };
+
     // Google Maps Link Resolving for New Mosque Modal
     const handleNewMapLinkResolve = async (val: string) => {
-        const trimmed = val.trim();
-        if (!trimmed) return;
+        const cleaned = cleanInputMapText(val);
+        if (!cleaned) return;
 
-        const directCoords = extractCoordinatesFromText(trimmed);
+        const directCoords = extractCoordinatesFromText(cleaned);
         if (directCoords) {
             setNewMosque(prev => ({ ...prev, latitude: directCoords.lat, longitude: directCoords.lng }));
             setNewLinkFeedback({ type: 'success', text: `✓ Coordinates extracted!` });
         }
 
-        if (trimmed.includes('http') || trimmed.includes('goo.gl') || trimmed.includes('maps')) {
+        if (cleaned.includes('http') || cleaned.includes('goo.gl') || cleaned.includes('maps')) {
             setIsNewResolvingLink(true);
-            setNewLinkFeedback({ type: 'info', text: '🔍 Fetching details...' });
+            setNewLinkFeedback({ type: 'info', text: '🔍 Auto-fetching details...' });
 
-            const res = await resolveShortUrl(trimmed);
+            const res = await resolveShortUrl(cleaned);
             setIsNewResolvingLink(false);
 
             if (res.success) {
@@ -284,6 +294,40 @@ export default function AdminDashboard() {
             }
         }
     };
+
+    const handleNewMapLinkChange = (val: string) => {
+        setNewMosque(prev => ({ ...prev, google_maps_link: val }));
+        const cleaned = cleanInputMapText(val);
+        if (!cleaned) {
+            setNewLinkFeedback(null);
+            return;
+        }
+
+        if (newLinkDebounceRef.current) {
+            clearTimeout(newLinkDebounceRef.current);
+        }
+
+        const directCoords = extractCoordinatesFromText(cleaned);
+        if (directCoords && !cleaned.includes('http')) {
+            setNewMosque(prev => ({ ...prev, latitude: directCoords.lat, longitude: directCoords.lng }));
+            setNewLinkFeedback({ type: 'success', text: `✓ Coordinates detected!` });
+            return;
+        }
+
+        if (cleaned.includes('http') || cleaned.includes('goo.gl') || cleaned.includes('maps')) {
+            setNewLinkFeedback({ type: 'info', text: '🔍 Auto-fetching details...' });
+            newLinkDebounceRef.current = setTimeout(() => {
+                handleNewMapLinkResolve(cleaned);
+            }, 400);
+        }
+    };
+
+    useEffect(() => {
+        return () => {
+            if (adminLinkDebounceRef.current) clearTimeout(adminLinkDebounceRef.current);
+            if (newLinkDebounceRef.current) clearTimeout(newLinkDebounceRef.current);
+        };
+    }, []);
 
     const handleSave = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -684,6 +728,24 @@ export default function AdminDashboard() {
                                                     value={adminMapLink}
                                                     placeholder="Paste Google Maps URL to auto-extract coordinates..."
                                                     onChange={(e) => handleAdminMapLinkChange(e.target.value)}
+                                                    onBlur={() => {
+                                                        const cleaned = cleanInputMapText(adminMapLink);
+                                                        if (cleaned && !latitude && !isAdminResolvingLink) {
+                                                            handleAdminMapLinkResolve(cleaned);
+                                                        }
+                                                    }}
+                                                    onPaste={(e) => {
+                                                        try {
+                                                            const pasted = e.clipboardData?.getData('text');
+                                                            if (pasted && pasted.trim()) {
+                                                                const cleaned = cleanInputMapText(pasted);
+                                                                setAdminMapLink(cleaned);
+                                                                handleAdminMapLinkResolve(cleaned);
+                                                            }
+                                                        } catch {
+                                                            // fallback
+                                                        }
+                                                    }}
                                                     className={styles.formInput}
                                                     style={{ paddingLeft: '38px' }}
                                                 />
@@ -1076,7 +1138,25 @@ export default function AdminDashboard() {
                                         type="text"
                                         placeholder="Paste Google Maps URL..."
                                         value={newMosque.google_maps_link || ''}
-                                        onChange={(e) => setNewMosque({ ...newMosque, google_maps_link: e.target.value })}
+                                        onChange={(e) => handleNewMapLinkChange(e.target.value)}
+                                        onBlur={() => {
+                                            const cleaned = cleanInputMapText(newMosque.google_maps_link || '');
+                                            if (cleaned && !newMosque.latitude && !isNewResolvingLink) {
+                                                handleNewMapLinkResolve(cleaned);
+                                            }
+                                        }}
+                                        onPaste={(e) => {
+                                            try {
+                                                const pasted = e.clipboardData?.getData('text');
+                                                if (pasted && pasted.trim()) {
+                                                    const cleaned = cleanInputMapText(pasted);
+                                                    setNewMosque(prev => ({ ...prev, google_maps_link: cleaned }));
+                                                    handleNewMapLinkResolve(cleaned);
+                                                }
+                                            } catch {
+                                                // fallback
+                                            }
+                                        }}
                                         className={styles.formInput}
                                     />
                                     <button

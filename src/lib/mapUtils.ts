@@ -21,18 +21,34 @@ function formatCoord(val: number): string {
 }
 
 /**
+ * Cleans user-pasted text from mobile or desktop (strips trailing punctuation, extracts embedded URLs, removes hidden zero-width spaces).
+ */
+export function cleanInputMapText(text: string): string {
+    if (!text || typeof text !== 'string') return '';
+    // Replace zero-width spaces and non-breaking spaces
+    let cleaned = text.replace(/[\u200B-\u200D\uFEFF\u00A0]/g, ' ').trim();
+    // If text contains a URL, extract just the URL
+    const match = cleaned.match(/https?:\/\/[^\s"'<>\n\r]+/i);
+    if (match) {
+        let url = match[0];
+        // Strip trailing punctuation like comma, dot, closing paren, quote
+        url = url.replace(/[.,;:)\],"'`]+$/, '');
+        return url;
+    }
+    return cleaned;
+}
+
+/**
  * Extracts latitude and longitude from any Google Maps, Apple Maps, OpenStreetMap, Bing Maps link, or raw coordinate text.
  * Works seamlessly for URLs generated on Desktop/PC as well as Mobile (iOS / Android).
  */
 export function extractCoordinatesFromText(text: string): ExtractedCoordinates | null {
     if (!text || typeof text !== 'string') return null;
 
-    const trimmed = text.trim();
+    const trimmed = cleanInputMapText(text);
     if (!trimmed) return null;
 
-    // Extract URL if embedded inside text (e.g. "Jama Masjid https://maps.app.goo.gl/...")
-    const urlMatch = trimmed.match(/https?:\/\/[^\s]+/i);
-    const target = urlMatch ? urlMatch[0] : trimmed;
+    const target = trimmed;
 
     // Decode URI components in case URL has encoded characters like %2C
     let decodedTarget = target;
