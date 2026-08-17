@@ -284,6 +284,11 @@ export default function GoogleMapsCoordinateExtractor({
                                     {extracted.area ? ` (${extracted.area})` : ''}
                                 </div>
                             )}
+                            {extracted.address && (
+                                <div style={{ width: '100%', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                                    🏠 {extracted.address}
+                                </div>
+                            )}
                         </div>
                     </div>
                 )}
