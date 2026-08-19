@@ -77,16 +77,20 @@ Return ONLY a JSON object matching this schema:
   "jumuah_iqamah": "HH:mm or null"
 }`;
 
-        // Call Gemini Vision API
-        const modelNames = ['gemini-3.6-flash', 'gemini-flash-latest', 'gemini-3.7-flash', 'gemini-2.5-flash'];
+        // Call Gemini Vision API (Priority to ultra-fast flash-lite)
+        const modelNames = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.6-flash'];
         let extractedData: ExtractedClockData | null = null;
         let lastErrorMsg = '';
 
         for (const model of modelNames) {
             try {
                 const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 12000); // 12s safety timeout
+
                 const res = await fetch(url, {
                     method: 'POST',
+                    signal: controller.signal,
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         contents: [{
@@ -100,6 +104,8 @@ Return ONLY a JSON object matching this schema:
                         }
                     })
                 });
+
+                clearTimeout(timeoutId);
 
                 if (!res.ok) {
                     const errBody = await res.text();

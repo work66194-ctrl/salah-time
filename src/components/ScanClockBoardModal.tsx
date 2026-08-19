@@ -18,6 +18,43 @@ interface ScanClockBoardModalProps {
     onApplied?: (data: { mosqueId: string; prayers: ExtractedClockData; mosqueName?: string; area?: string }) => void;
 }
 
+// Helper to compress large smartphone photos in browser to max 1200px / ~150KB
+function compressImage(file: File, maxDim = 1200, quality = 0.85): Promise<string> {
+    return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const img = new Image();
+            img.onload = () => {
+                let { width, height } = img;
+                if (width > maxDim || height > maxDim) {
+                    if (width > height) {
+                        height = Math.round((height * maxDim) / width);
+                        width = maxDim;
+                    } else {
+                        width = Math.round((width * maxDim) / height);
+                        height = maxDim;
+                    }
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext('2d');
+                if (!ctx) {
+                    resolve(e.target?.result as string);
+                    return;
+                }
+                ctx.drawImage(img, 0, 0, width, height);
+                const compressed = canvas.toDataURL('image/jpeg', quality);
+                resolve(compressed);
+            };
+            img.onerror = () => resolve(e.target?.result as string);
+            img.src = e.target?.result as string;
+        };
+        reader.onerror = () => resolve('');
+        reader.readAsDataURL(file);
+    });
+}
+
 export default function ScanClockBoardModal({
     isOpen,
     onClose,
@@ -39,20 +76,21 @@ export default function ScanClockBoardModal({
 
     if (!isOpen) return null;
 
-    const handleFileSelect = (file: File) => {
+    const handleFileSelect = async (file: File) => {
         if (!file.type.startsWith('image/')) {
             setErrorMessage('Please select a valid image file (JPG, PNG, WebP).');
             return;
         }
 
         setErrorMessage('');
-        const reader = new FileReader();
-        reader.onload = async (e) => {
-            const base64 = e.target?.result as string;
-            setImagePreview(base64);
-            setStep('scanning');
+        setStep('scanning');
 
-            const res = await extractPrayerBoardFromImage(base64, file.type);
+        try {
+            // Instant client-side compression for smartphone camera shots
+            const compressedBase64 = await compressImage(file, 1200, 0.85);
+            setImagePreview(compressedBase64);
+
+            const res = await extractPrayerBoardFromImage(compressedBase64, 'image/jpeg');
             if (!res.success || !res.extracted) {
                 setErrorMessage(res.error || 'Failed to extract prayer times. Please try a clearer photo.');
                 setStep('upload');
@@ -76,8 +114,10 @@ export default function ScanClockBoardModal({
             }
 
             setStep('review');
-        };
-        reader.readAsDataURL(file);
+        } catch (err: any) {
+            setErrorMessage(err?.message || 'Error processing image.');
+            setStep('upload');
+        }
     };
 
     const handleDrop = (e: React.DragEvent) => {
