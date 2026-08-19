@@ -79,3 +79,36 @@ export async function rejectSuggestion(suggestionId: string) {
     if (error) return { error: error.message };
     return { success: true };
 }
+
+export async function approveAllPendingSuggestions() {
+    try {
+        const supabase = getServiceClient();
+        const { data: pending, error: fetchErr } = await supabase
+            .from('time_suggestions')
+            .select('*')
+            .eq('status', 'pending');
+
+        if (fetchErr) return { error: fetchErr.message };
+        if (!pending || pending.length === 0) return { success: true, count: 0 };
+
+        for (const s of pending) {
+            if (s.mosque_id && s.prayer_field && s.suggested_time) {
+                await supabase
+                    .from('prayers')
+                    .update({ [s.prayer_field]: s.suggested_time })
+                    .eq('mosque_id', s.mosque_id);
+            }
+        }
+
+        const ids = pending.map(s => s.id);
+        const { error: updateErr } = await supabase
+            .from('time_suggestions')
+            .update({ status: 'approved' })
+            .in('id', ids);
+
+        if (updateErr) return { error: updateErr.message };
+        return { success: true, count: pending.length };
+    } catch (err: any) {
+        return { error: err?.message || 'Failed to approve all suggestions' };
+    }
+}

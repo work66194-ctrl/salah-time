@@ -8,9 +8,9 @@ import {
     Link as LinkIcon, Plus, Search, Shield, Building2, ExternalLink, Camera
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { getPendingMosques, approveMosque, rejectMosque } from '@/app/actions/approveMosque';
+import { getPendingMosques, approveMosque, rejectMosque, approveAllPendingMosques } from '@/app/actions/approveMosque';
 import { deleteMosque } from '@/app/actions/deleteMosque';
-import { getPendingSuggestions, approveSuggestion, rejectSuggestion } from '@/app/actions/manageSuggestions';
+import { getPendingSuggestions, approveSuggestion, rejectSuggestion, approveAllPendingSuggestions } from '@/app/actions/manageSuggestions';
 import { updateMosqueDetails } from '@/app/actions/updateMosqueDetails';
 import { getApprovedMosques } from '@/app/actions/getApprovedMosques';
 import { createAdminMosque, CreateAdminMosqueInput } from '@/app/actions/createAdminMosque';
@@ -36,6 +36,8 @@ export default function AdminDashboard() {
     const [searchQuery, setSearchQuery] = useState('');
     const [activeMosqueId, setActiveMosqueId] = useState<string>('');
     const [approvingId, setApprovingId] = useState<string | null>(null);
+    const [approvingAllMosques, setApprovingAllMosques] = useState(false);
+    const [approvingAllSuggestions, setApprovingAllSuggestions] = useState(false);
 
     // Active Mosque Edit State
     const [mosqueName, setMosqueName] = useState('');
@@ -328,6 +330,36 @@ export default function AdminDashboard() {
             fetchSuggestions();
         }
         setApprovingId(null);
+    };
+
+    const handleApproveAllMosques = async () => {
+        if (!window.confirm(`Are you sure you want to approve and publish all ${pendingMosques.length} pending mosque(s)?`)) return;
+        setApprovingAllMosques(true);
+        const res = await approveAllPendingMosques();
+        setApprovingAllMosques(false);
+        if (res.error) {
+            setStatusMsg({ type: 'error', text: `Failed to approve all: ${res.error}` });
+        } else {
+            setStatusMsg({ type: 'success', text: `All pending mosques approved and published!` });
+            setTimeout(() => setStatusMsg(null), 4000);
+            fetchPendingMosques();
+            fetchMosques();
+        }
+    };
+
+    const handleApproveAllSuggestions = async () => {
+        if (!window.confirm(`Are you sure you want to approve all ${pendingSuggestions.length} pending prayer time suggestion(s)?`)) return;
+        setApprovingAllSuggestions(true);
+        const res = await approveAllPendingSuggestions();
+        setApprovingAllSuggestions(false);
+        if (res.error) {
+            setStatusMsg({ type: 'error', text: `Failed to approve all: ${res.error}` });
+        } else {
+            setStatusMsg({ type: 'success', text: `All ${res.count || pendingSuggestions.length} time suggestion(s) approved & timetable updated!` });
+            setTimeout(() => setStatusMsg(null), 4000);
+            fetchSuggestions();
+            fetchMosques();
+        }
     };
 
     const handleLogout = async () => {
@@ -767,6 +799,45 @@ export default function AdminDashboard() {
                         </div>
                     ) : (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                            {/* Allow All / Batch Approve Bar */}
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--surface-color)', padding: '14px 20px', borderRadius: '16px', border: '1px solid var(--border-color)', boxShadow: 'var(--shadow-sm)', flexWrap: 'wrap', gap: '12px' }}>
+                                <div>
+                                    <div style={{ fontWeight: 800, fontSize: '1.05rem', color: 'var(--text-primary)' }}>
+                                        {pendingMosques.length} Mosque{pendingMosques.length > 1 ? 's' : ''} Awaiting Review
+                                    </div>
+                                    <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                                        Publish all submitted mosques directly to the live directory.
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={handleApproveAllMosques}
+                                    disabled={approvingAllMosques}
+                                    className="btn-primary"
+                                    style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '8px',
+                                        padding: '10px 20px',
+                                        borderRadius: '12px',
+                                        fontWeight: 700,
+                                        fontSize: '0.92rem',
+                                        background: '#059669',
+                                        boxShadow: '0 4px 14px rgba(5, 150, 105, 0.3)'
+                                    }}
+                                >
+                                    {approvingAllMosques ? (
+                                        <>
+                                            <Loader2 size={16} className="animate-spin" /> Approving All...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <CheckCircle size={16} /> Allow All / Approve All ({pendingMosques.length})
+                                        </>
+                                    )}
+                                </button>
+                            </div>
+
                             {pendingMosques.map((mosque) => {
                                 const f = Array.isArray(mosque.facilities) ? mosque.facilities[0] || {} : mosque.facilities || {};
                                 const enabledFacilities = Object.entries(facilityLabels).filter(([key]) => f[key]);
@@ -847,6 +918,45 @@ export default function AdminDashboard() {
                         </div>
                     ) : (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                            {/* Allow All / Batch Approve Bar */}
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--surface-color)', padding: '14px 20px', borderRadius: '16px', border: '1px solid var(--border-color)', boxShadow: 'var(--shadow-sm)', flexWrap: 'wrap', gap: '12px' }}>
+                                <div>
+                                    <div style={{ fontWeight: 800, fontSize: '1.05rem', color: 'var(--text-primary)' }}>
+                                        {pendingSuggestions.length} Time Suggestion{pendingSuggestions.length > 1 ? 's' : ''} Awaiting Review
+                                    </div>
+                                    <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                                        Apply all suggested prayer time changes to their respective mosques.
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={handleApproveAllSuggestions}
+                                    disabled={approvingAllSuggestions}
+                                    className="btn-primary"
+                                    style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '8px',
+                                        padding: '10px 20px',
+                                        borderRadius: '12px',
+                                        fontWeight: 700,
+                                        fontSize: '0.92rem',
+                                        background: '#059669',
+                                        boxShadow: '0 4px 14px rgba(5, 150, 105, 0.3)'
+                                    }}
+                                >
+                                    {approvingAllSuggestions ? (
+                                        <>
+                                            <Loader2 size={16} className="animate-spin" /> Applying All...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <CheckCircle size={16} /> Allow All / Approve All ({pendingSuggestions.length})
+                                        </>
+                                    )}
+                                </button>
+                            </div>
+
                             {pendingSuggestions.map((sug) => {
                                 const isProcessing = approvingId === sug.id;
                                 const formattedField = sug.prayer_name.replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase());

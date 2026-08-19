@@ -66,3 +66,19 @@ export async function rejectMosque(mosqueId: string) {
     if (error) return { error: error.message };
     return { success: true };
 }
+
+export async function approveAllPendingMosques() {
+    try {
+        const supabase = getServiceClient();
+        const { error } = await supabase
+            .from('mosques')
+            .update({ is_approved: true })
+            .eq('is_approved', false);
+
+        if (error) return { error: error.message };
+        return { success: true };
+    } catch (err: any) {
+        return { error: err?.message || 'Failed to approve all mosques' };
+    }
+}
+
