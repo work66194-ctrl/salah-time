@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient } from '@supabase/supabase-js';
+import { ensureMosquePrayerTimes } from '@/lib/utils';
 
 const getServiceClient = () => {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -41,14 +42,18 @@ export async function getApprovedMosques() {
             .select('*')
             .in('mosque_id', mosqueIds);
 
-        // Map prayers and facilities to each mosque
+        // Map prayers and facilities to each mosque, ensuring Maghrib is calculated dynamically
         const fullMosques = mosquesData.map(mosque => {
-            const p = prayersData?.find(item => item.mosque_id === mosque.id) || {};
+            const rawPrayers = prayersData?.find(item => item.mosque_id === mosque.id) || {};
+            const dynamicPrayers = ensureMosquePrayerTimes(rawPrayers, {
+                latitude: mosque.latitude,
+                longitude: mosque.longitude,
+            });
             const f = facilitiesData?.find(item => item.mosque_id === mosque.id) || {};
 
             return {
                 ...mosque,
-                prayers: p,
+                prayers: dynamicPrayers,
                 facilities: f
             };
         });

@@ -71,3 +71,121 @@ export function format12Hour(time24: string): string {
     const hours12 = hours % 12 || 12;
     return `${hours12}:${m} ${ampm}`;
 }
+
+export const PRAYAGRAJ_LAT = 25.4358;
+export const PRAYAGRAJ_LNG = 81.8464;
+
+/**
+ * Calculates official astronomical sunset time (HH:mm in 24h format)
+ * Defaults to Prayagraj (Allahabad), India (IST, UTC+5:30)
+ */
+export function calculateSunset(
+    date: Date = new Date(),
+    lat: number | string | null = PRAYAGRAJ_LAT,
+    lng: number | string | null = PRAYAGRAJ_LNG,
+    tzOffsetHours: number = 5.5
+): string {
+    const rad = Math.PI / 180;
+    const deg = 180 / Math.PI;
+
+    const parsedLat = typeof lat === 'string' ? parseFloat(lat) : (lat ?? PRAYAGRAJ_LAT);
+    const parsedLng = typeof lng === 'string' ? parseFloat(lng) : (lng ?? PRAYAGRAJ_LNG);
+
+    const validLat = isNaN(parsedLat) || parsedLat < -90 || parsedLat > 90 ? PRAYAGRAJ_LAT : parsedLat;
+    const validLng = isNaN(parsedLng) || parsedLng < -180 || parsedLng > 180 ? PRAYAGRAJ_LNG : parsedLng;
+
+    const year = date.getFullYear();
+    const month = date.getMonth() + 1;
+    const day = date.getDate();
+
+    // Day of year
+    const N1 = Math.floor((275 * month) / 9);
+    const N2 = Math.floor((month + 9) / 12);
+    const N3 = 1 + Math.floor((year - 4 * Math.floor(year / 4) + 2) / 3);
+    const N = N1 - N2 * N3 + day - 30;
+
+    // Approximate sunset in days
+    const lngHour = validLng / 15;
+    const t = N + (18 - lngHour) / 24;
+
+    // Sun mean anomaly
+    const M = 0.9856 * t - 3.289;
+
+    // Sun true longitude
+    let L = M + 1.916 * Math.sin(M * rad) + 0.02 * Math.sin(2 * M * rad) + 282.634;
+    L = (L + 360) % 360;
+
+    // Sun right ascension
+    let RA = deg * Math.atan(0.91764 * Math.tan(L * rad));
+    RA = (RA + 360) % 360;
+
+    const Lquadrant = Math.floor(L / 90) * 90;
+    const RAquadrant = Math.floor(RA / 90) * 90;
+    RA = (RA + (Lquadrant - RAquadrant)) / 15;
+
+    // Sun declination
+    const sinDec = 0.39782 * Math.sin(L * rad);
+    const cosDec = Math.cos(Math.asin(sinDec));
+
+    // Official zenith 90.8333 deg (90 deg 50')
+    const zenith = 90.8333;
+    const cosH = (Math.cos(zenith * rad) - sinDec * Math.sin(validLat * rad)) / (cosDec * Math.cos(validLat * rad));
+
+    if (cosH > 1 || cosH < -1) return '18:30'; // fallback if no sunset (polar regions)
+
+    const H = (deg * Math.acos(cosH)) / 15;
+    const T = H + RA - 0.06571 * t - 6.622;
+    const UT = (T - lngHour + 24) % 24;
+
+    const totalMinutes = Math.round((UT + tzOffsetHours) * 60) % 1440;
+    const h = Math.floor(totalMinutes / 60);
+    const m = totalMinutes % 60;
+
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+/**
+ * Add or subtract minutes from a "HH:mm" 24-hour string
+ */
+export function addMinutesToTime(time24: string, minutesToAdd: number): string {
+    if (!time24 || !time24.includes(':')) return time24;
+    const [hStr, mStr] = time24.split(':');
+    const h = parseInt(hStr, 10);
+    const m = parseInt(mStr, 10);
+    if (isNaN(h) || isNaN(m)) return time24;
+    const total = (h * 60 + m + minutesToAdd + 1440) % 1440;
+    const newH = Math.floor(total / 60);
+    const newM = total % 60;
+    return `${String(newH).padStart(2, '0')}:${String(newM).padStart(2, '0')}`;
+}
+
+/**
+ * Maghrib Prayer Times Logic:
+ * - Azan is exactly 1 minute after sunset
+ * - Namaz / Jamat (Iqamah) is exactly 3 minutes after Azan (i.e. 4 minutes after sunset)
+ */
+export function getMaghribTimes(
+    date: Date = new Date(),
+    coords?: { latitude?: number | string | null; longitude?: number | string | null }
+): { sunset: string; adhan: string; iqamah: string } {
+    const sunset = calculateSunset(date, coords?.latitude, coords?.longitude);
+    const adhan = addMinutesToTime(sunset, 1);
+    const iqamah = addMinutesToTime(adhan, 3);
+    return { sunset, adhan, iqamah };
+}
+
+/**
+ * Ensures mosque prayer object has dynamically calculated Maghrib times applied
+ */
+export function ensureMosquePrayerTimes<T extends Record<string, any> | null | undefined>(
+    prayers: T,
+    coords?: { latitude?: number | string | null; longitude?: number | string | null },
+    date: Date = new Date()
+): T {
+    const maghrib = getMaghribTimes(date, coords);
+    return {
+        ...(prayers || {}),
+        maghrib_adhan: maghrib.adhan,
+        maghrib_iqamah: maghrib.iqamah,
+    } as unknown as T;
+}

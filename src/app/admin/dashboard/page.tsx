@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import {
     Save, LogOut, Clock, Layers, Calendar, CheckCircle, AlertCircle,
     ClipboardList, Trash2, Check, X, MapPin, Sparkles, Loader2,
-    Link as LinkIcon, Plus, Search, Shield, Building2, ExternalLink
+    Link as LinkIcon, Plus, Search, Shield, Building2, ExternalLink, Camera
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { getPendingMosques, approveMosque, rejectMosque } from '@/app/actions/approveMosque';
@@ -14,7 +14,8 @@ import { getPendingSuggestions, approveSuggestion, rejectSuggestion } from '@/ap
 import { updateMosqueDetails } from '@/app/actions/updateMosqueDetails';
 import { getApprovedMosques } from '@/app/actions/getApprovedMosques';
 import { createAdminMosque, CreateAdminMosqueInput } from '@/app/actions/createAdminMosque';
-import { format12Hour } from '@/lib/utils';
+import { format12Hour, getMaghribTimes, ensureMosquePrayerTimes } from '@/lib/utils';
+import ScanClockBoardModal from '@/components/ScanClockBoardModal';
 import GoogleMapsCoordinateExtractor, { ExtractedDetails } from '@/components/GoogleMapsCoordinateExtractor';
 import styles from './page.module.css';
 
@@ -49,6 +50,7 @@ export default function AdminDashboard() {
     // Modals
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+    const [isScanModalOpen, setIsScanModalOpen] = useState(false);
 
     // New Mosque Form State
     const [newMosque, setNewMosque] = useState<CreateAdminMosqueInput>({
@@ -62,7 +64,7 @@ export default function AdminDashboard() {
             fajr_adhan: '05:00', fajr_iqamah: '05:30',
             dhuhr_adhan: '12:45', dhuhr_iqamah: '13:30',
             asr_adhan: '16:45', asr_iqamah: '17:15',
-            maghrib_adhan: '18:30', maghrib_iqamah: '18:35',
+            maghrib_adhan: getMaghribTimes().adhan, maghrib_iqamah: getMaghribTimes().iqamah,
             isha_adhan: '20:00', isha_iqamah: '20:30',
             jumuah_khutbah: '13:00', jumuah_iqamah: '13:30'
         },
@@ -105,7 +107,7 @@ export default function AdminDashboard() {
             mounted = false;
             authListener.subscription.unsubscribe();
         };
-    }, []);
+    }, [router]);
 
     const fetchAllData = async () => {
         setLoadingData(true);
@@ -119,31 +121,38 @@ export default function AdminDashboard() {
 
     const fetchMosques = async () => {
         const result = await getApprovedMosques();
-        if (result.data && result.data.length > 0) {
+        if (result.data) {
             setMosques(result.data);
-            if (!activeMosqueId || !result.data.find((m: any) => m.id === activeMosqueId)) {
-                handleSelectMosque(result.data[0].id, result.data);
+            if (!activeMosqueId && result.data.length > 0) {
+                selectMosque(result.data[0]);
             }
-        } else {
-            setMosques([]);
-            setActiveMosqueId('');
         }
     };
 
     const fetchPendingMosques = async () => {
         const result = await getPendingMosques();
-        setPendingMosques(result.data || []);
+        if (result.data) {
+            setPendingMosques(result.data);
+        }
     };
 
     const fetchSuggestions = async () => {
         const result = await getPendingSuggestions();
-        setPendingSuggestions(result.data || []);
+        if (result.data) {
+            setPendingSuggestions(result.data);
+        }
     };
 
     const handleSelectMosque = (id: string, mosqueList = mosques) => {
         const m = mosqueList.find(x => x.id === id);
         if (m) {
-            setActiveMosqueId(id);
+            selectMosque(m);
+        }
+    };
+
+    const selectMosque = (m: any) => {
+        setActiveMosqueId(m.id);
+        if (m) {
             setMosqueName(m.name || '');
             setArea(m.area || '');
             setAddress(m.address || '');
@@ -153,7 +162,8 @@ export default function AdminDashboard() {
             const existingMapLink = m.google_maps_link || (m.latitude && m.longitude ? `https://www.google.com/maps?q=${m.latitude},${m.longitude}` : '');
             setAdminMapLink(existingMapLink);
 
-            const p = Array.isArray(m.prayers) ? m.prayers[0] || {} : m.prayers || {};
+            const rawP = Array.isArray(m.prayers) ? m.prayers[0] || {} : m.prayers || {};
+            const p = ensureMosquePrayerTimes(rawP, { latitude: m.latitude, longitude: m.longitude });
             const f = Array.isArray(m.facilities) ? m.facilities[0] || {} : m.facilities || {};
 
             setPrayers({
@@ -569,7 +579,7 @@ export default function AdminDashboard() {
                                         placeholder="Paste Google Maps link (e.g. https://maps.app.goo.gl/...)"
                                         initialUrl={adminMapLink}
                                         name="google_maps_link"
-                                        onCoordinatesExtracted={(data) => {
+                                        onCoordinatesExtracted={(data: ExtractedDetails) => {
                                             setLatitude(data.latitude.toString());
                                             setLongitude(data.longitude.toString());
                                             setAdminMapLink(data.url);
@@ -579,24 +589,26 @@ export default function AdminDashboard() {
                                         }}
                                     />
 
-                                    <div className={styles.formGrid2}>
-                                        <div className={styles.formField}>
+                                    <div className={styles.formGrid2} style={{ marginTop: '14px' }}>
+                                        <div>
                                             <label className={styles.formLabel}>Latitude</label>
                                             <input
                                                 type="number"
                                                 step="any"
                                                 value={latitude}
                                                 onChange={(e) => setLatitude(e.target.value)}
+                                                placeholder="e.g. 25.4358"
                                                 className={styles.formInput}
                                             />
                                         </div>
-                                        <div className={styles.formField}>
+                                        <div>
                                             <label className={styles.formLabel}>Longitude</label>
                                             <input
                                                 type="number"
                                                 step="any"
                                                 value={longitude}
                                                 onChange={(e) => setLongitude(e.target.value)}
+                                                placeholder="e.g. 81.8463"
                                                 className={styles.formInput}
                                             />
                                         </div>
@@ -605,10 +617,25 @@ export default function AdminDashboard() {
 
                                 {/* Section 2: Daily Prayer Timings */}
                                 <section className={styles.section}>
-                                    <div className={styles.sectionHeader}>
-                                        <h2 className={styles.sectionTitle}>
+                                    <div className={styles.sectionHeader} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+                                        <h2 className={styles.sectionTitle} style={{ margin: 0 }}>
                                             <Clock size={20} color="var(--primary-color-light)" /> Daily Salah Schedule
                                         </h2>
+                                        <button
+                                            type="button"
+                                            onClick={() => setIsScanModalOpen(true)}
+                                            className="btn-primary"
+                                            style={{
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                gap: '6px',
+                                                fontSize: '0.84rem',
+                                                padding: '7px 14px',
+                                                borderRadius: '10px'
+                                            }}
+                                        >
+                                            <Camera size={15} /> 📸 Scan Clock Board
+                                        </button>
                                     </div>
 
                                     <div className={styles.prayersGrid}>
@@ -626,7 +653,6 @@ export default function AdminDashboard() {
                                                             onChange={(e) => setPrayers({ ...prayers, [p.adhanKey]: e.target.value })}
                                                             className={styles.formInput}
                                                         />
-                                                        {adhanVal && <span className={styles.timeHelper}>{format12Hour(adhanVal)}</span>}
                                                     </div>
                                                     <div className={styles.timeInputWrapper}>
                                                         <label className={styles.formLabel}>Jamat (Iqamah)</label>
@@ -636,7 +662,6 @@ export default function AdminDashboard() {
                                                             onChange={(e) => setPrayers({ ...prayers, [p.iqamahKey]: e.target.value })}
                                                             className={styles.formInput}
                                                         />
-                                                        {iqamahVal && <span className={styles.timeHelper}>{format12Hour(iqamahVal)}</span>}
                                                     </div>
                                                 </div>
                                             );
@@ -1035,6 +1060,37 @@ export default function AdminDashboard() {
                     </div>
                 </div>
             )}
+
+            {/* AI Clock Board Scanner Modal */}
+            <ScanClockBoardModal
+                isOpen={isScanModalOpen}
+                onClose={() => setIsScanModalOpen(false)}
+                preselectedMosqueId={activeMosqueId || undefined}
+                preselectedMosqueName={mosqueName || activeMosque?.name || undefined}
+                onApplied={(data) => {
+                    if (data.mosqueId && data.mosqueId !== activeMosqueId) {
+                        handleSelectMosque(data.mosqueId);
+                    }
+                    if (data.prayers) {
+                        setPrayers(prev => ({
+                            ...prev,
+                            fajr_adhan: data.prayers.fajr_adhan || prev.fajr_adhan || '',
+                            fajr_iqamah: data.prayers.fajr_iqamah || prev.fajr_iqamah || '',
+                            dhuhr_adhan: data.prayers.dhuhr_adhan || prev.dhuhr_adhan || '',
+                            dhuhr_iqamah: data.prayers.dhuhr_iqamah || prev.dhuhr_iqamah || '',
+                            asr_adhan: data.prayers.asr_adhan || prev.asr_adhan || '',
+                            asr_iqamah: data.prayers.asr_iqamah || prev.asr_iqamah || '',
+                            maghrib_adhan: data.prayers.maghrib_adhan || prev.maghrib_adhan || '',
+                            maghrib_iqamah: data.prayers.maghrib_iqamah || prev.maghrib_iqamah || '',
+                            isha_adhan: data.prayers.isha_adhan || prev.isha_adhan || '',
+                            isha_iqamah: data.prayers.isha_iqamah || prev.isha_iqamah || '',
+                            jumuah_khutbah: data.prayers.jumuah_khutbah || prev.jumuah_khutbah || '',
+                            jumuah_iqamah: data.prayers.jumuah_iqamah || prev.jumuah_iqamah || '',
+                        }));
+                        setStatusMsg({ type: 'success', text: 'Scanned prayer times applied! Click "Save Changes" to save.' });
+                    }
+                }}
+            />
         </main>
     );
 }

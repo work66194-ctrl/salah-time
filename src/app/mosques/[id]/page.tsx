@@ -3,11 +3,12 @@
 import { use, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
-import { ChevronLeft, MapPin, Droplets, Wind, ParkingCircle, Accessibility, Users, BookOpen, Clock, Calendar, Edit2, X, CheckCircle, Navigation, Share2 } from 'lucide-react';
+import { ChevronLeft, MapPin, Droplets, Wind, ParkingCircle, Accessibility, Users, BookOpen, Clock, Calendar, Edit2, X, CheckCircle, Navigation, Share2, Camera } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { format12Hour } from '@/lib/utils';
+import { format12Hour, ensureMosquePrayerTimes } from '@/lib/utils';
 import { submitTimeSuggestion } from '@/app/actions/suggestTime';
 import SuggestTimeModal from '@/components/SuggestTimeModal';
+import ScanClockBoardModal from '@/components/ScanClockBoardModal';
 import styles from './page.module.css';
 
 const MosqueMap = dynamic(() => import('@/components/Map'), { ssr: false, loading: () => <div style={{ height: 200, background: 'var(--surface-color)' }}></div> });
@@ -21,6 +22,7 @@ export default function MosqueDetail({ params }: { params: Promise<{ id: string 
 
     // Suggestion Modal State
     const [isSuggestModalOpen, setIsSuggestModalOpen] = useState(false);
+    const [isScanModalOpen, setIsScanModalOpen] = useState(false);
     const [suggestField, setSuggestField] = useState({ name: '', key: '', currentLine: '' });
 
     const openSuggestModal = (prayerName: string, fieldKey: string, currentTime: string) => {
@@ -74,10 +76,15 @@ export default function MosqueDetail({ params }: { params: Promise<{ id: string 
                 .single();
 
             if (!error && data) {
+                const rawPrayers = Array.isArray(data.prayers) ? (data.prayers[0] || {}) : (data.prayers || {});
+                const dynamicPrayers = ensureMosquePrayerTimes(rawPrayers, {
+                    latitude: data.latitude,
+                    longitude: data.longitude,
+                });
                 setMosque({
                     ...data,
                     facilities: Array.isArray(data.facilities) ? (data.facilities[0] || {}) : (data.facilities || {}),
-                    prayers: Array.isArray(data.prayers) ? (data.prayers[0] || {}) : (data.prayers || {})
+                    prayers: dynamicPrayers
                 });
             }
             setLoading(false);
@@ -138,7 +145,25 @@ export default function MosqueDetail({ params }: { params: Promise<{ id: string 
             </div>
 
             <div className={styles.section}>
-                <h2 className={styles.sectionTitle}><Clock size={20} color="var(--primary-color-light)" /> Congregation Timetable</h2>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
+                    <h2 className={styles.sectionTitle} style={{ margin: 0 }}>
+                        <Clock size={20} color="var(--primary-color-light)" /> Congregation Timetable
+                    </h2>
+                    <button
+                        onClick={() => setIsScanModalOpen(true)}
+                        className="btn-primary"
+                        style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            fontSize: '0.84rem',
+                            padding: '7px 14px',
+                            borderRadius: '10px'
+                        }}
+                    >
+                        <Camera size={15} /> Scan Clock Board
+                    </button>
+                </div>
                 <div className={styles.timetable}>
                     <div className={styles.tableHeader}>
                         <div>Prayer</div>
@@ -202,6 +227,14 @@ export default function MosqueDetail({ params }: { params: Promise<{ id: string 
                 fieldKey={suggestField.key}
                 currentTimeString={suggestField.currentLine}
                 onSubmit={handleSuggestSubmit}
+            />
+
+            {/* AI Clock Board Scanner Modal */}
+            <ScanClockBoardModal
+                isOpen={isScanModalOpen}
+                onClose={() => setIsScanModalOpen(false)}
+                preselectedMosqueId={mosque.id}
+                preselectedMosqueName={mosque.name}
             />
 
         </main>

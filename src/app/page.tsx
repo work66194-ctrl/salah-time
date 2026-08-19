@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { MapPin, Navigation, Clock, Sparkles } from 'lucide-react';
-import { getUpcomingPrayer, formatTimeRemaining, format12Hour } from '@/lib/utils';
+import { getUpcomingPrayer, formatTimeRemaining, format12Hour, addMinutesToTime } from '@/lib/utils';
 import styles from './page.module.css';
 
 // Allahabad (Prayagraj) coordinates
@@ -28,12 +28,15 @@ async function fetchTimes(method: number, school: 0 | 1 = 0): Promise<TimingsDat
   const t = json.data.timings;
   const hijri = json.data.date.hijri;
 
+  const sunset = t.Sunset || t.Maghrib;
+  const maghribAdhan = addMinutesToTime(sunset, 1);
+
   return {
     prayers: [
       { name: 'Fajr', start: t.Fajr, end: t.Sunrise },
       { name: 'Dhuhr', start: t.Dhuhr, end: t.Asr },
-      { name: 'Asr', start: t.Asr, end: t.Maghrib },
-      { name: 'Maghrib', start: t.Maghrib, end: t.Isha },
+      { name: 'Asr', start: t.Asr, end: sunset },
+      { name: 'Maghrib', start: maghribAdhan, end: t.Isha },
       { name: 'Isha', start: t.Isha, end: t.Midnight },
     ],
     hijriDate: `${hijri.day} ${hijri.month.en} ${hijri.year}`

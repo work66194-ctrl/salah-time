@@ -2,9 +2,9 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, MapPin, Building, Droplets, Wind, ParkingCircle, Accessibility, Users, BookOpen, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { ChevronLeft, MapPin, Building, Droplets, Wind, ParkingCircle, Accessibility, Users, BookOpen, CheckCircle2, ShieldAlert, Camera, Sparkles } from 'lucide-react';
 import { submitMosqueRegistration } from '../actions/registerMosque';
-
+import ScanClockBoardModal from '@/components/ScanClockBoardModal';
 import GoogleMapsCoordinateExtractor, { ExtractedDetails } from '@/components/GoogleMapsCoordinateExtractor';
 
 export default function RegisterMosque() {
@@ -12,6 +12,7 @@ export default function RegisterMosque() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState(false);
+    const [isScanModalOpen, setIsScanModalOpen] = useState(false);
     const [name, setName] = useState('');
     const [area, setArea] = useState('');
     const [address, setAddress] = useState('');
@@ -106,6 +107,27 @@ export default function RegisterMosque() {
                     </div>
                 )}
 
+                <div style={{ marginBottom: '20px' }}>
+                    <button
+                        type="button"
+                        onClick={() => setIsScanModalOpen(true)}
+                        className="btn-primary"
+                        style={{
+                            width: '100%',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '8px',
+                            padding: '12px',
+                            borderRadius: '14px',
+                            background: 'linear-gradient(135deg, #047a55, #059669)',
+                            boxShadow: '0 4px 14px rgba(4, 122, 85, 0.25)'
+                        }}
+                    >
+                        <Camera size={18} /> 📸 Scan Clock Board Photo (Auto-Fill Name & Times)
+                    </button>
+                </div>
+
                 <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
                     {/* Google Maps Extractor Component */}
                     <GoogleMapsCoordinateExtractor
@@ -199,6 +221,15 @@ export default function RegisterMosque() {
                     </p>
                 </form>
             </div>
+
+            <ScanClockBoardModal
+                isOpen={isScanModalOpen}
+                onClose={() => setIsScanModalOpen(false)}
+                onApplied={(data) => {
+                    if (data.mosqueName) setName(data.mosqueName);
+                    if (data.area) setArea(data.area);
+                }}
+            />
         </main>
     );
 }

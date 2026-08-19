@@ -3,10 +3,11 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
-import { Search, Map as MapIcon, List as ListIcon, MapPin, Droplets, Wind, ParkingCircle, Accessibility, ExternalLink, ChevronRight, Users, LayoutTemplate, Navigation2 } from 'lucide-react';
+import { Search, Map as MapIcon, List as ListIcon, MapPin, Droplets, Wind, ParkingCircle, Accessibility, ExternalLink, ChevronRight, Users, LayoutTemplate, Navigation2, Camera, Sparkles } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { getApprovedMosques } from '@/app/actions/getApprovedMosques';
 import { getUpcomingPrayer, format12Hour } from '@/lib/utils';
+import ScanClockBoardModal from '@/components/ScanClockBoardModal';
 import styles from './page.module.css';
 
 // Dynamically import the map to avoid SSR issues with Leaflet
@@ -24,6 +25,7 @@ export default function MosqueDirectory() {
     const [selectedMosqueId, setSelectedMosqueId] = useState<string | null>(null);
     const [nearbyState, setNearbyState] = useState<'idle' | 'loading' | 'ready' | 'denied' | 'unsupported'>('idle');
     const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
+    const [isScanModalOpen, setIsScanModalOpen] = useState(false);
 
     useEffect(() => {
         async function fetchMosques() {
@@ -82,31 +84,49 @@ export default function MosqueDirectory() {
                     />
                 </div>
 
-                <div className={styles.viewToggle} role="group" aria-label="Toggle directory view">
+                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
                     <button
-                        className={`${styles.toggleBtn} ${view === 'list' ? styles.active : ''}`}
-                        onClick={() => setView('list')}
+                        className="btn-primary"
+                        style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            padding: '10px 16px',
+                            fontSize: '0.9rem',
+                            borderRadius: '12px',
+                            boxShadow: 'var(--shadow-sm)'
+                        }}
+                        onClick={() => setIsScanModalOpen(true)}
                     >
-                        <ListIcon size={18} /> List
+                        <Camera size={18} /> Scan Clock Board
                     </button>
-                    <button
-                        className={`${styles.toggleBtn} ${view === 'map' ? styles.active : ''}`}
-                        onClick={() => setView('map')}
-                    >
-                        <MapIcon size={18} /> Map
-                    </button>
-                    <button
-                        className={`${styles.toggleBtn} ${view === 'split' ? styles.active : ''}`}
-                        onClick={() => setView('split')}
-                    >
-                        <LayoutTemplate size={18} /> Split
-                    </button>
-                    <button
-                        className={`${styles.toggleBtn} ${view === 'nearby' ? styles.active : ''}`}
-                        onClick={handleNearbyClick}
-                    >
-                        <Navigation2 size={18} /> Nearby
-                    </button>
+
+                    <div className={styles.viewToggle} role="group" aria-label="Toggle directory view">
+                        <button
+                            className={`${styles.toggleBtn} ${view === 'list' ? styles.active : ''}`}
+                            onClick={() => setView('list')}
+                        >
+                            <ListIcon size={18} /> List
+                        </button>
+                        <button
+                            className={`${styles.toggleBtn} ${view === 'map' ? styles.active : ''}`}
+                            onClick={() => setView('map')}
+                        >
+                            <MapIcon size={18} /> Map
+                        </button>
+                        <button
+                            className={`${styles.toggleBtn} ${view === 'split' ? styles.active : ''}`}
+                            onClick={() => setView('split')}
+                        >
+                            <LayoutTemplate size={18} /> Split
+                        </button>
+                        <button
+                            className={`${styles.toggleBtn} ${view === 'nearby' ? styles.active : ''}`}
+                            onClick={handleNearbyClick}
+                        >
+                            <Navigation2 size={18} /> Nearby
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -351,6 +371,11 @@ export default function MosqueDirectory() {
                     )}
                 </div>
             )}
+
+            <ScanClockBoardModal
+                isOpen={isScanModalOpen}
+                onClose={() => setIsScanModalOpen(false)}
+            />
         </main>
     );
 }
