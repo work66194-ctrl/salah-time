@@ -78,7 +78,7 @@ Return ONLY a JSON object matching this schema:
 }`;
 
         // Call Gemini Vision API (Priority to ultra-fast flash-lite)
-        const modelNames = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.6-flash'];
+        const modelNames = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.5-flash', 'gemini-3.6-flash'];
         let extractedData: ExtractedClockData | null = null;
         let lastErrorMsg = '';
 

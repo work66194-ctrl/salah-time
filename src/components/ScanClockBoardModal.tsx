@@ -297,11 +297,21 @@ export default function ScanClockBoardModal({
                                 <div className={styles.scanLine} />
                             </div>
                         )}
-                        <Loader2 size={32} className="animate-spin" color="var(--primary-color-light)" style={{ marginBottom: 12 }} />
+                        <Loader2 size={36} className={styles.spinnerIcon} />
                         <div className={styles.scannerTitle}>Analyzing Digital Clock Board...</div>
                         <div className={styles.scannerDesc}>
-                            Reading LED digits, detecting mosque name, and parsing Adhan/Jamat schedule with Gemini AI.
+                            Reading LED digits, detecting mosque name, and parsing Adhan/Jamat schedule with AI.
                         </div>
+                        <div className={styles.scannerProgressBar}>
+                            <div className={styles.scannerProgressFill} />
+                        </div>
+                        <button
+                            type="button"
+                            onClick={handleReset}
+                            className={styles.cancelScanBtn}
+                        >
+                            <X size={14} /> Cancel & Choose Another Photo
+                        </button>
                     </div>
                 )}
 
