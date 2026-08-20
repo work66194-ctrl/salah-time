@@ -113,27 +113,6 @@ export default function RegisterMosque() {
                     </div>
                 )}
 
-                <div style={{ marginBottom: '20px' }}>
-                    <button
-                        type="button"
-                        onClick={() => setIsScanModalOpen(true)}
-                        className="btn-primary"
-                        style={{
-                            width: '100%',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: '8px',
-                            padding: '12px',
-                            borderRadius: '14px',
-                            background: 'linear-gradient(135deg, #047a55, #059669)',
-                            boxShadow: '0 4px 14px rgba(4, 122, 85, 0.25)'
-                        }}
-                    >
-                        <Camera size={18} /> 📸 Scan Clock Board Photo (Auto-Fill Name & Times)
-                    </button>
-                </div>
-
                 <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
                     {/* Google Maps Extractor Component */}
                     <GoogleMapsCoordinateExtractor
