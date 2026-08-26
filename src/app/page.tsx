@@ -7,9 +7,27 @@ import { MapPin, Navigation, Clock, Sparkles } from 'lucide-react';
 import { getUpcomingPrayer, formatTimeRemaining, format12Hour, addMinutesToTime } from '@/lib/utils';
 import styles from './page.module.css';
 
-// Global Default coordinates (Prayagraj fallback)
+// Global Default coordinates (Prayagraj)
 const DEFAULT_LAT = 25.4358;
 const DEFAULT_LON = 81.8464;
+
+const POPULAR_GLOBAL_CITIES = [
+  { name: 'Prayagraj (Allahabad)', country: 'India', lat: 25.4358, lng: 81.8464 },
+  { name: 'Makkah (Mecca)', country: 'Saudi Arabia', lat: 21.4225, lng: 39.8262 },
+  { name: 'Madinah (Medina)', country: 'Saudi Arabia', lat: 24.4672, lng: 39.6111 },
+  { name: 'Dubai', country: 'United Arab Emirates', lat: 25.2048, lng: 55.2708 },
+  { name: 'London', country: 'United Kingdom', lat: 51.5074, lng: -0.1278 },
+  { name: 'New York', country: 'United States', lat: 40.7128, lng: -74.0060 },
+  { name: 'Istanbul', country: 'Turkey', lat: 41.0082, lng: 28.9784 },
+  { name: 'Karachi', country: 'Pakistan', lat: 24.8607, lng: 67.0011 },
+  { name: 'Cairo', country: 'Egypt', lat: 30.0444, lng: 31.2357 },
+  { name: 'Kuala Lumpur', country: 'Malaysia', lat: 3.1390, lng: 101.6869 },
+  { name: 'Jakarta', country: 'Indonesia', lat: -6.2088, lng: 106.8456 },
+  { name: 'Toronto', country: 'Canada', lat: 43.6532, lng: -79.3832 },
+  { name: 'Lucknow', country: 'India', lat: 26.8467, lng: 80.9462 },
+  { name: 'Delhi', country: 'India', lat: 28.6139, lng: 77.2090 },
+  { name: 'Mumbai', country: 'India', lat: 19.0760, lng: 72.8777 }
+];
 
 type PrayerRow = { name: string; start: string; end: string };
 
@@ -48,8 +66,10 @@ export default function Home() {
   const [nextPrayerName, setNextPrayerName] = useState<string>('');
   const [nextPrayerTarget, setNextPrayerTarget] = useState<string>('');
 
-  const [locationName, setLocationName] = useState<string>('Your Location');
+  const [locationName, setLocationName] = useState<string>('Prayagraj (Allahabad)');
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number }>({ lat: DEFAULT_LAT, lng: DEFAULT_LON });
+  const [isCityModalOpen, setIsCityModalOpen] = useState(false);
+  const [citySearchQuery, setCitySearchQuery] = useState('');
 
   const [standardTimes, setStandardTimes] = useState<PrayerRow[]>([]);
   const [hanafiTimes, setHanafiTimes] = useState<PrayerRow[]>([]);
@@ -59,8 +79,7 @@ export default function Home() {
 
   const cityTimes = school === 'hanafi' ? hanafiTimes : standardTimes;
 
-  // Auto-detect user geolocation & city
-  useEffect(() => {
+  const requestGpsLocation = () => {
     if ('geolocation' in navigator) {
       navigator.geolocation.getCurrentPosition(
         async (pos) => {
@@ -68,34 +87,49 @@ export default function Home() {
           const lng = pos.coords.longitude;
           setUserCoords({ lat, lng });
 
+          // Check if in Prayagraj / Allahabad district
+          if (Math.abs(lat - DEFAULT_LAT) < 0.4 && Math.abs(lng - DEFAULT_LON) < 0.4) {
+            setLocationName('Prayagraj (Allahabad)');
+            return;
+          }
+
           try {
-            // Reverse geocode to find city and country
             const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`);
             if (res.ok) {
               const data = await res.json();
               const city = data.address?.city || data.address?.town || data.address?.municipality || data.address?.village || data.address?.state;
               const country = data.address?.country;
-              if (city && country) {
+              if (city && (city.toLowerCase().includes('allahabad') || city.toLowerCase().includes('prayagraj'))) {
+                setLocationName('Prayagraj (Allahabad)');
+              } else if (city && country) {
                 setLocationName(`${city}, ${country}`);
               } else if (city || country) {
                 setLocationName(city || country);
               }
             }
           } catch {
-            setLocationName('Local Coordinates');
+            setLocationName('Current GPS Location');
           }
         },
         () => {
-          // If denied, estimate from user timezone
-          const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-          if (tz) {
+          // If denied, fallback appropriately
+          const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+          if (tz.includes('Kolkata') || tz.includes('Calcutta') || tz === 'Asia/Colombo') {
+            setLocationName('Prayagraj (Allahabad)');
+            setUserCoords({ lat: DEFAULT_LAT, lng: DEFAULT_LON });
+          } else if (tz) {
             const cityFromTz = tz.split('/')[1]?.replace(/_/g, ' ');
-            setLocationName(cityFromTz || 'Worldwide');
+            setLocationName(cityFromTz || 'Prayagraj (Allahabad)');
           }
         },
-        { timeout: 8000 }
+        { enableHighAccuracy: true, timeout: 6000 }
       );
     }
+  };
+
+  // Auto-detect user geolocation on mount
+  useEffect(() => {
+    requestGpsLocation();
   }, []);
 
   // Fetch standard and Hanafi times for current user coordinates
@@ -136,16 +170,41 @@ export default function Home() {
     return () => clearInterval(intervalId);
   }, [cityTimes]);
 
+  const handleSelectCity = (c: { name: string; country: string; lat: number; lng: number }) => {
+    setUserCoords({ lat: c.lat, lng: c.lng });
+    setLocationName(c.country ? `${c.name}, ${c.country}` : c.name);
+    setIsCityModalOpen(false);
+  };
+
+  const filteredCities = POPULAR_GLOBAL_CITIES.filter(c =>
+    c.name.toLowerCase().includes(citySearchQuery.toLowerCase()) ||
+    c.country.toLowerCase().includes(citySearchQuery.toLowerCase())
+  );
 
   return (
     <main className={styles.homeContainer}>
 
       {/* Location & Date Header */}
       <header className={styles.headerLocation}>
-        <div className={styles.cityBadge}>
+        <button
+          type="button"
+          onClick={() => setIsCityModalOpen(true)}
+          className={styles.cityBadge}
+          style={{
+            cursor: 'pointer',
+            border: 'none',
+            outline: 'none',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            transition: 'all 0.2s ease',
+          }}
+          title="Click to change city or location"
+        >
           <MapPin size={18} color="var(--primary-color-light)" />
-          <span>{locationName}</span>
-        </div>
+          <span style={{ fontWeight: 700 }}>{locationName}</span>
+          <span style={{ fontSize: '0.75rem', opacity: 0.7, marginLeft: '4px' }}>▼ Change</span>
+        </button>
         <h1 className={styles.cityTitle}>Today's Prayer Schedule</h1>
         <div className={styles.dateRow}>
           <span className={styles.gregorianDate}>
@@ -159,6 +218,127 @@ export default function Home() {
           )}
         </div>
       </header>
+
+      {/* City Switcher Modal */}
+      {isCityModalOpen && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0, 0, 0, 0.65)',
+            backdropFilter: 'blur(6px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 9999,
+            padding: '16px'
+          }}
+          onClick={() => setIsCityModalOpen(false)}
+        >
+          <div
+            style={{
+              background: 'var(--surface-color)',
+              border: '1px solid var(--border-color)',
+              borderRadius: '20px',
+              width: '100%',
+              maxWidth: '460px',
+              maxHeight: '85vh',
+              overflowY: 'auto',
+              boxShadow: '0 20px 40px rgba(0, 0, 0, 0.4)',
+              padding: '24px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '16px'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
+                Select City or Location
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsCityModalOpen(false)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  fontSize: '1.2rem',
+                  cursor: 'pointer',
+                  color: 'var(--text-muted)'
+                }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                requestGpsLocation();
+                setIsCityModalOpen(false);
+              }}
+              className="btn-primary"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                padding: '12px',
+                borderRadius: '12px',
+                fontWeight: 700,
+                fontSize: '0.92rem',
+                boxShadow: '0 4px 12px rgba(4, 122, 85, 0.25)'
+              }}
+            >
+              <Navigation size={18} /> Use My Current GPS Location
+            </button>
+
+            <input
+              type="text"
+              placeholder="Search world cities (e.g. Mecca, Dubai, London)..."
+              value={citySearchQuery}
+              onChange={(e) => setCitySearchQuery(e.target.value)}
+              style={{
+                width: '100%',
+                padding: '12px 14px',
+                borderRadius: '12px',
+                border: '1px solid var(--border-color)',
+                background: 'var(--bg-color)',
+                color: 'var(--text-primary)',
+                outline: 'none',
+                fontSize: '0.94rem'
+              }}
+            />
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '280px', overflowY: 'auto' }}>
+              {filteredCities.map((c) => (
+                <button
+                  key={`${c.name}-${c.country}`}
+                  type="button"
+                  onClick={() => handleSelectCity(c)}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    padding: '10px 14px',
+                    borderRadius: '10px',
+                    border: '1px solid var(--border-color)',
+                    background: locationName.includes(c.name) ? 'rgba(4, 122, 85, 0.12)' : 'var(--bg-color)',
+                    color: locationName.includes(c.name) ? 'var(--primary-color-light)' : 'var(--text-primary)',
+                    fontWeight: locationName.includes(c.name) ? 700 : 500,
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    fontSize: '0.9rem'
+                  }}
+                >
+                  <span>📍 {c.name}</span>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{c.country}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Islamic Quote Card */}
       <div className={styles.quranVerse}>
