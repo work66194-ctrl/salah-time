@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { format } from 'date-fns';
-import { MapPin, Navigation, Clock, Sparkles } from 'lucide-react';
+import { MapPin, Navigation, Clock, Sparkles, Loader2, Search } from 'lucide-react';
 import { getUpcomingPrayer, formatTimeRemaining, format12Hour, addMinutesToTime } from '@/lib/utils';
 import styles from './page.module.css';
 
@@ -70,6 +70,36 @@ export default function Home() {
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number }>({ lat: DEFAULT_LAT, lng: DEFAULT_LON });
   const [isCityModalOpen, setIsCityModalOpen] = useState(false);
   const [citySearchQuery, setCitySearchQuery] = useState('');
+  const [liveSearchResults, setLiveSearchResults] = useState<Array<{ id: string; name: string; state?: string; country: string; displayName: string; lat: number; lng: number }>>([]);
+  const [searchingCities, setSearchingCities] = useState(false);
+
+  // Live worldwide city search effect
+  useEffect(() => {
+    if (!citySearchQuery || citySearchQuery.trim().length < 2) {
+      setLiveSearchResults([]);
+      setSearchingCities(false);
+      return;
+    }
+
+    setSearchingCities(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/search-cities?q=${encodeURIComponent(citySearchQuery.trim())}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.success && Array.isArray(data.results)) {
+            setLiveSearchResults(data.results);
+          }
+        }
+      } catch (err) {
+        console.error('Error searching cities:', err);
+      } finally {
+        setSearchingCities(false);
+      }
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [citySearchQuery]);
 
   const [standardTimes, setStandardTimes] = useState<PrayerRow[]>([]);
   const [hanafiTimes, setHanafiTimes] = useState<PrayerRow[]>([]);
@@ -310,48 +340,103 @@ export default function Home() {
               <Navigation size={18} /> Use My Current GPS Location
             </button>
 
-            <input
-              type="text"
-              placeholder="Search world cities (e.g. Mecca, Dubai, London)..."
-              value={citySearchQuery}
-              onChange={(e) => setCitySearchQuery(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '12px 14px',
-                borderRadius: '12px',
-                border: '1px solid var(--border-color)',
-                background: 'var(--bg-color)',
-                color: 'var(--text-primary)',
-                outline: 'none',
-                fontSize: '0.94rem'
-              }}
-            />
+            <div style={{ position: 'relative' }}>
+              <Search size={16} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+              <input
+                type="text"
+                placeholder="Type ANY city worldwide (e.g. Cairo, Sydney, Berlin)..."
+                value={citySearchQuery}
+                onChange={(e) => setCitySearchQuery(e.target.value)}
+                style={{
+                  width: '100%',
+                  padding: '12px 14px 12px 40px',
+                  borderRadius: '12px',
+                  border: '1px solid var(--border-color)',
+                  background: 'var(--bg-color)',
+                  color: 'var(--text-primary)',
+                  outline: 'none',
+                  fontSize: '0.94rem'
+                }}
+              />
+              {searchingCities && (
+                <Loader2 size={16} className="animate-spin" style={{ position: 'absolute', right: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--primary-color-light)' }} />
+              )}
+            </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '280px', overflowY: 'auto' }}>
-              {filteredCities.map((c) => (
-                <button
-                  key={`${c.name}-${c.country}`}
-                  type="button"
-                  onClick={() => handleSelectCity(c)}
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    padding: '10px 14px',
-                    borderRadius: '10px',
-                    border: '1px solid var(--border-color)',
-                    background: locationName.includes(c.name) ? 'rgba(4, 122, 85, 0.12)' : 'var(--bg-color)',
-                    color: locationName.includes(c.name) ? 'var(--primary-color-light)' : 'var(--text-primary)',
-                    fontWeight: locationName.includes(c.name) ? 700 : 500,
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                    fontSize: '0.9rem'
-                  }}
-                >
-                  <span>📍 {c.name}</span>
-                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{c.country}</span>
-                </button>
-              ))}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '300px', overflowY: 'auto' }}>
+              {citySearchQuery.trim().length >= 2 ? (
+                // Live Worldwide Search Results
+                searchingCities && liveSearchResults.length === 0 ? (
+                  <div style={{ textAlign: 'center', padding: '24px 12px', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
+                    Searching world cities...
+                  </div>
+                ) : liveSearchResults.length === 0 ? (
+                  <div style={{ textAlign: 'center', padding: '24px 12px', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
+                    No world cities found matching &quot;{citySearchQuery}&quot;
+                  </div>
+                ) : (
+                  liveSearchResults.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => handleSelectCity({ name: c.name, country: c.country, lat: c.lat, lng: c.lng })}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        padding: '11px 14px',
+                        borderRadius: '10px',
+                        border: '1px solid var(--border-color)',
+                        background: 'var(--bg-color)',
+                        color: 'var(--text-primary)',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                        fontSize: '0.9rem',
+                        transition: 'all 0.15s ease'
+                      }}
+                    >
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                        <span style={{ fontWeight: 700 }}>📍 {c.name}</span>
+                        <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>{c.displayName}</span>
+                      </div>
+                      <span style={{ fontSize: '0.78rem', color: 'var(--primary-color-light)', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                        Select →
+                      </span>
+                    </button>
+                  ))
+                )
+              ) : (
+                // Popular Cities Worldwide
+                <>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', marginTop: '4px', marginBottom: '2px' }}>
+                    Popular World Cities
+                  </div>
+                  {filteredCities.map((c) => (
+                    <button
+                      key={`${c.name}-${c.country}`}
+                      type="button"
+                      onClick={() => handleSelectCity(c)}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        padding: '10px 14px',
+                        borderRadius: '10px',
+                        border: '1px solid var(--border-color)',
+                        background: locationName.includes(c.name) ? 'rgba(4, 122, 85, 0.12)' : 'var(--bg-color)',
+                        color: locationName.includes(c.name) ? 'var(--primary-color-light)' : 'var(--text-primary)',
+                        fontWeight: locationName.includes(c.name) ? 700 : 500,
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                        fontSize: '0.9rem'
+                      }}
+                    >
+                      <span>📍 {c.name}</span>
+                      <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{c.country}</span>
+                    </button>
+                  ))}
+                </>
+              )}
             </div>
           </div>
         </div>
