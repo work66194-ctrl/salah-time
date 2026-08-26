@@ -12,6 +12,8 @@ const getServiceClient = () => {
 export interface CreateAdminMosqueInput {
     name: string;
     area: string;
+    city?: string;
+    country?: string;
     address: string;
     latitude?: string;
     longitude?: string;
@@ -22,8 +24,8 @@ export interface CreateAdminMosqueInput {
 
 export async function createAdminMosque(data: CreateAdminMosqueInput) {
     try {
-        if (!data.name?.trim() || !data.area?.trim() || !data.address?.trim()) {
-            return { error: 'Mosque name, area, and address are required.' };
+        if (!data.name?.trim() || !data.address?.trim()) {
+            return { error: 'Mosque name and address are required.' };
         }
 
         const supabase = getServiceClient();
@@ -32,7 +34,9 @@ export async function createAdminMosque(data: CreateAdminMosqueInput) {
         const insertPayload: any = {
             id: mosqueId,
             name: data.name.trim(),
-            area: data.area.trim(),
+            area: data.area?.trim() || data.city?.trim() || 'General Area',
+            city: data.city?.trim() || 'Prayagraj',
+            country: data.country?.trim() || 'India',
             address: data.address.trim(),
             latitude: data.latitude ? parseFloat(data.latitude) : null,
             longitude: data.longitude ? parseFloat(data.longitude) : null,
@@ -46,9 +50,11 @@ export async function createAdminMosque(data: CreateAdminMosqueInput) {
             .from('mosques')
             .insert(insertPayload);
 
-        // Fallback if google_maps_link column is not in DB schema yet
-        if (mError && mError.message.includes('google_maps_link')) {
+        // Fallback if google_maps_link / city / country columns are not in DB schema yet
+        if (mError && (mError.message.includes('google_maps_link') || mError.message.includes('city') || mError.message.includes('country'))) {
             delete insertPayload.google_maps_link;
+            delete insertPayload.city;
+            delete insertPayload.country;
             const retry = await supabase.from('mosques').insert(insertPayload);
             mError = retry.error;
         }

@@ -38,10 +38,17 @@ export default function MosqueDirectory() {
         fetchMosques();
     }, []);
 
-    const filteredMosques = mosques.filter(m =>
-        (m.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (m.area || '').toLowerCase().includes(searchQuery.toLowerCase())
-    );
+    const filteredMosques = mosques.filter(m => {
+        const q = searchQuery.toLowerCase().trim();
+        if (!q) return true;
+        return (
+            (m.name || '').toLowerCase().includes(q) ||
+            (m.area || '').toLowerCase().includes(q) ||
+            (m.city || '').toLowerCase().includes(q) ||
+            (m.country || '').toLowerCase().includes(q) ||
+            (m.address || '').toLowerCase().includes(q)
+        );
+    });
 
     const requestNearbyLocation = () => {
         if (!('geolocation' in navigator)) {
@@ -67,8 +74,8 @@ export default function MosqueDirectory() {
     return (
         <main className={styles.container}>
             <header className={styles.header}>
-                <h1 className={styles.title}>Mosques in Prayagraj (Allahabad)</h1>
-                <p className={styles.subtitle}>Discover local Masjids, view accurate Jamat timetables, and find directions.</p>
+                <h1 className={styles.title}>Mosque Directory Worldwide</h1>
+                <p className={styles.subtitle}>Discover local Masjids worldwide, view accurate Jamat timetables, and find directions.</p>
             </header>
 
             <div className={styles.controlsGroup}>
@@ -76,7 +83,7 @@ export default function MosqueDirectory() {
                     <Search className={styles.searchIcon} size={20} />
                     <input
                         type="text"
-                        placeholder="Search by mosque name or area (e.g. Chowk, Civil Lines)..."
+                        placeholder="Search by mosque name, area, city, or country..."
                         className={styles.searchInput}
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}

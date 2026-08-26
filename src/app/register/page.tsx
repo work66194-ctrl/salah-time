@@ -15,6 +15,8 @@ export default function RegisterMosque() {
     const [isScanModalOpen, setIsScanModalOpen] = useState(false);
     const [name, setName] = useState('');
     const [area, setArea] = useState('');
+    const [city, setCity] = useState('');
+    const [country, setCountry] = useState('');
     const [address, setAddress] = useState('');
     const [mapLink, setMapLink] = useState('');
     const [latitude, setLatitude] = useState('');
@@ -25,6 +27,8 @@ export default function RegisterMosque() {
         setLongitude(details.longitude.toString());
         if (details.name) setName(details.name);
         if (details.area) setArea(details.area);
+        if (details.city) setCity(details.city);
+        if (details.country) setCountry(details.country);
         if (details.address) setAddress(details.address);
         if (details.url) setMapLink(details.url);
     };
@@ -45,6 +49,8 @@ export default function RegisterMosque() {
             (e.target as HTMLFormElement).reset();
             setName('');
             setArea('');
+            setCity('');
+            setCountry('');
             setAddress('');
             setMapLink('');
             setLatitude('');
@@ -97,7 +103,7 @@ export default function RegisterMosque() {
                 </div>
                 <h1 style={{ fontSize: '1.9rem', fontWeight: 800, marginBottom: '8px', color: 'var(--text-primary)', letterSpacing: '-0.5px' }}>Register Your Mosque</h1>
                 <p style={{ color: 'var(--text-secondary)', fontSize: '0.96rem', marginBottom: '32px', lineHeight: 1.5 }}>
-                    Add your local Masjid to the Prayagraj (Allahabad) Salah Time platform. Submissions are reviewed for accuracy before being published.
+                    Add your local Masjid to the Worldwide Salah Time platform. Submissions are reviewed for accuracy before being published.
                 </p>
 
                 {error && (
@@ -132,7 +138,7 @@ export default function RegisterMosque() {
                     {/* Google Maps Extractor Component */}
                     <GoogleMapsCoordinateExtractor
                         label="Google Maps Link"
-                        placeholder="Paste Google Maps link (e.g. https://maps.app.goo.gl/...)"
+                        placeholder="Paste Google Maps link from any city/country (e.g. https://maps.app.goo.gl/...)"
                         initialUrl={mapLink}
                         required
                         name="google_maps_link"
@@ -148,17 +154,30 @@ export default function RegisterMosque() {
                         </label>
                         <div style={{ position: 'relative' }}>
                             <Building size={18} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                            <input name="name" type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Jama Masjid, Kydganj" style={{ width: '100%', padding: '13px 14px 13px 44px', borderRadius: '12px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)', color: 'var(--text-primary)', fontSize: '0.98rem' }} />
+                            <input name="name" type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Jama Masjid / East London Mosque / Islamic Center" style={{ width: '100%', padding: '13px 14px 13px 44px', borderRadius: '12px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)', color: 'var(--text-primary)', fontSize: '0.98rem' }} />
                         </div>
                     </div>
 
-                    <div>
-                        <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 700, marginBottom: '8px', color: 'var(--text-primary)' }}>
-                            Area / Neighborhood <span style={{ color: '#EF4444' }}>*</span>
-                        </label>
-                        <div style={{ position: 'relative' }}>
-                            <MapPin size={18} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                            <input name="area" type="text" required value={area} onChange={(e) => setArea(e.target.value)} placeholder="e.g. Chowk, Civil Lines, Kareli" style={{ width: '100%', padding: '13px 14px 13px 44px', borderRadius: '12px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)', color: 'var(--text-primary)', fontSize: '0.98rem' }} />
+                    <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr', gap: '14px' }}>
+                        <div>
+                            <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 700, marginBottom: '8px', color: 'var(--text-primary)' }}>
+                                Area / Neighborhood
+                            </label>
+                            <input name="area" type="text" value={area} onChange={(e) => setArea(e.target.value)} placeholder="e.g. Whitechapel / Kareli / Downtown" style={{ width: '100%', padding: '13px 14px', borderRadius: '12px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)', color: 'var(--text-primary)', fontSize: '0.94rem' }} />
+                        </div>
+
+                        <div>
+                            <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 700, marginBottom: '8px', color: 'var(--text-primary)' }}>
+                                City
+                            </label>
+                            <input name="city" type="text" value={city} onChange={(e) => setCity(e.target.value)} placeholder="e.g. London / Dubai / Prayagraj" style={{ width: '100%', padding: '13px 14px', borderRadius: '12px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)', color: 'var(--text-primary)', fontSize: '0.94rem' }} />
+                        </div>
+
+                        <div>
+                            <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 700, marginBottom: '8px', color: 'var(--text-primary)' }}>
+                                Country
+                            </label>
+                            <input name="country" type="text" value={country} onChange={(e) => setCountry(e.target.value)} placeholder="e.g. United Kingdom / UAE / India" style={{ width: '100%', padding: '13px 14px', borderRadius: '12px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)', color: 'var(--text-primary)', fontSize: '0.94rem' }} />
                         </div>
                     </div>
 
@@ -166,7 +185,7 @@ export default function RegisterMosque() {
                         <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 700, marginBottom: '8px', color: 'var(--text-primary)' }}>
                             Full Address <span style={{ color: '#EF4444' }}>*</span>
                         </label>
-                        <textarea name="address" required value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Full street address in Prayagraj..." style={{ width: '100%', padding: '13px 14px', borderRadius: '12px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)', color: 'var(--text-primary)', fontSize: '0.98rem', minHeight: '80px', resize: 'vertical' }} />
+                        <textarea name="address" required value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Full street address..." style={{ width: '100%', padding: '13px 14px', borderRadius: '12px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-color)', color: 'var(--text-primary)', fontSize: '0.98rem', minHeight: '80px', resize: 'vertical' }} />
                     </div>
 
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>

@@ -72,27 +72,42 @@ export function format12Hour(time24: string): string {
     return `${hours12}:${m} ${ampm}`;
 }
 
-export const PRAYAGRAJ_LAT = 25.4358;
-export const PRAYAGRAJ_LNG = 81.8464;
+export const DEFAULT_GLOBAL_LAT = 21.4225; // Mecca (Global spiritual default)
+export const DEFAULT_GLOBAL_LNG = 39.8262;
 
 /**
- * Calculates official astronomical sunset time (HH:mm in 24h format)
- * Defaults to Prayagraj (Allahabad), India (IST, UTC+5:30)
+ * Gets local timezone offset in hours (e.g., +5.5 for IST, -4 for EDT, +0 for GMT, +4 for GST)
+ */
+export function getLocalTimezoneOffsetHours(lng?: number): number {
+    if (typeof window !== 'undefined') {
+        return -(new Date().getTimezoneOffset() / 60);
+    }
+    // Server-side fallback: estimate based on longitude if available, or UTC
+    if (typeof lng === 'number' && !isNaN(lng)) {
+        return Math.round((lng / 15) * 2) / 2; // rounds to nearest 0.5 hour
+    }
+    return 0;
+}
+
+/**
+ * Calculates official astronomical sunset time (HH:mm in 24h format) for any global coordinates
  */
 export function calculateSunset(
     date: Date = new Date(),
-    lat: number | string | null = PRAYAGRAJ_LAT,
-    lng: number | string | null = PRAYAGRAJ_LNG,
-    tzOffsetHours: number = 5.5
+    lat?: number | string | null,
+    lng?: number | string | null,
+    tzOffsetHours?: number
 ): string {
     const rad = Math.PI / 180;
     const deg = 180 / Math.PI;
 
-    const parsedLat = typeof lat === 'string' ? parseFloat(lat) : (lat ?? PRAYAGRAJ_LAT);
-    const parsedLng = typeof lng === 'string' ? parseFloat(lng) : (lng ?? PRAYAGRAJ_LNG);
+    const parsedLat = typeof lat === 'string' ? parseFloat(lat) : (lat ?? undefined);
+    const parsedLng = typeof lng === 'string' ? parseFloat(lng) : (lng ?? undefined);
 
-    const validLat = isNaN(parsedLat) || parsedLat < -90 || parsedLat > 90 ? PRAYAGRAJ_LAT : parsedLat;
-    const validLng = isNaN(parsedLng) || parsedLng < -180 || parsedLng > 180 ? PRAYAGRAJ_LNG : parsedLng;
+    const validLat = parsedLat !== undefined && !isNaN(parsedLat) && parsedLat >= -90 && parsedLat <= 90 ? parsedLat : 25.4358;
+    const validLng = parsedLng !== undefined && !isNaN(parsedLng) && parsedLng >= -180 && parsedLng <= 180 ? parsedLng : 81.8464;
+
+    const effectiveTz = tzOffsetHours !== undefined ? tzOffsetHours : getLocalTimezoneOffsetHours(validLng);
 
     const year = date.getFullYear();
     const month = date.getMonth() + 1;
@@ -131,13 +146,13 @@ export function calculateSunset(
     const zenith = 90.8333;
     const cosH = (Math.cos(zenith * rad) - sinDec * Math.sin(validLat * rad)) / (cosDec * Math.cos(validLat * rad));
 
-    if (cosH > 1 || cosH < -1) return '18:30'; // fallback if no sunset (polar regions)
+    if (cosH > 1 || cosH < -1) return '18:30'; // fallback if polar day/night
 
     const H = (deg * Math.acos(cosH)) / 15;
     const T = H + RA - 0.06571 * t - 6.622;
     const UT = (T - lngHour + 24) % 24;
 
-    const totalMinutes = Math.round((UT + tzOffsetHours) * 60) % 1440;
+    const totalMinutes = Math.round((UT + effectiveTz) * 60 + 1440) % 1440;
     const h = Math.floor(totalMinutes / 60);
     const m = totalMinutes % 60;
 

@@ -9,6 +9,8 @@ export interface CoordinateExtractionResult {
     longitude?: number;
     name?: string;
     area?: string;
+    city?: string;
+    country?: string;
     address?: string;
     resolvedUrl?: string;
     error?: string;
@@ -285,10 +287,12 @@ import { reverseGeocodeCoords, isGenericText, extractAreaFromText } from '@/lib/
 /**
  * Extracts place name, address, and area from map URL & HTML
  */
-export function extractPlaceMetadata(url: string, htmlContent?: string): { name?: string; address?: string; area?: string } {
+export function extractPlaceMetadata(url: string, htmlContent?: string): { name?: string; address?: string; area?: string; city?: string; country?: string } {
     let name: string | undefined = undefined;
     let address: string | undefined = undefined;
     let area: string | undefined = undefined;
+    let city: string | undefined = undefined;
+    let country: string | undefined = undefined;
 
     let decodedUrl = url;
     try {
@@ -387,7 +391,9 @@ export function extractPlaceMetadata(url: string, htmlContent?: string): { name?
     return {
         name: name || undefined,
         address: address && !isGenericText(address) ? address : undefined,
-        area: area || undefined
+        area: area || undefined,
+        city: city || undefined,
+        country: country || undefined
     };
 }
 
@@ -511,19 +517,23 @@ export async function extractGoogleMapsCoordinates(rawInput: string): Promise<Co
             };
         }
 
-        // 6. Extract metadata (place name, address, area) from initial URL, resolved URL & HTML
+        // 6. Extract metadata (place name, address, area, city, country) from initial URL, resolved URL & HTML
         const metadataInitial = extractPlaceMetadata(targetUrl);
         const metadataResolved = extractPlaceMetadata(finalUrl, html);
 
         let finalName = metadataResolved.name || metadataInitial.name;
         let finalArea = metadataResolved.area || metadataInitial.area;
         let finalAddress = metadataResolved.address || metadataInitial.address;
+        let finalCity = metadataResolved.city || metadataInitial.city;
+        let finalCountry = metadataResolved.country || metadataInitial.country;
 
-        // 7. Fallback to OpenStreetMap Reverse Geocoding if area or address is missing
-        if (!finalArea || !finalAddress) {
+        // 7. Fallback to OpenStreetMap Reverse Geocoding if area, city, country, or address is missing
+        if (!finalArea || !finalAddress || !finalCity || !finalCountry) {
             try {
                 const geo = await reverseGeocodeCoords(finalCoords.lat.toString(), finalCoords.lng.toString());
                 if (!finalArea && geo.area) finalArea = geo.area;
+                if (!finalCity && geo.city) finalCity = geo.city;
+                if (!finalCountry && geo.country) finalCountry = geo.country;
                 if (!finalAddress && geo.address) finalAddress = geo.address;
             } catch {
                 // ignore
@@ -536,6 +546,8 @@ export async function extractGoogleMapsCoordinates(rawInput: string): Promise<Co
             longitude: finalCoords.lng,
             name: finalName,
             area: finalArea,
+            city: finalCity,
+            country: finalCountry,
             address: finalAddress,
             resolvedUrl: finalUrl
         };

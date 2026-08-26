@@ -9,6 +9,8 @@ export interface ExtractedDetails {
     longitude: number;
     name?: string;
     area?: string;
+    city?: string;
+    country?: string;
     address?: string;
     url: string;
 }
@@ -81,6 +83,8 @@ export default function GoogleMapsCoordinateExtractor({
                     longitude: data.longitude,
                     name: data.name || undefined,
                     area: data.area || undefined,
+                    city: data.city || undefined,
+                    country: data.country || undefined,
                     address: data.address || undefined,
                     url: data.url || cleaned
                 };

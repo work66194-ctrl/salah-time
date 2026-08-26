@@ -42,6 +42,8 @@ export default function AdminDashboard() {
     // Active Mosque Edit State
     const [mosqueName, setMosqueName] = useState('');
     const [area, setArea] = useState('');
+    const [city, setCity] = useState('');
+    const [country, setCountry] = useState('');
     const [address, setAddress] = useState('');
     const [latitude, setLatitude] = useState('');
     const [longitude, setLongitude] = useState('');
@@ -58,6 +60,8 @@ export default function AdminDashboard() {
     const [newMosque, setNewMosque] = useState<CreateAdminMosqueInput>({
         name: '',
         area: '',
+        city: '',
+        country: '',
         address: '',
         latitude: '',
         longitude: '',
@@ -99,7 +103,7 @@ export default function AdminDashboard() {
 
         checkSession();
 
-        const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+        const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
             if (!session) {
                 router.push('/admin');
             }
@@ -107,25 +111,21 @@ export default function AdminDashboard() {
 
         return () => {
             mounted = false;
-            authListener.subscription.unsubscribe();
+            subscription.unsubscribe();
         };
-    }, [router]);
+    }, [router, supabase]);
 
-    const fetchAllData = async () => {
-        setLoadingData(true);
-        await Promise.all([
-            fetchMosques(),
-            fetchPendingMosques(),
-            fetchSuggestions()
-        ]);
-        setLoadingData(false);
+    const fetchAllData = () => {
+        fetchMosques();
+        fetchPendingMosques();
+        fetchSuggestions();
     };
 
     const fetchMosques = async () => {
         const result = await getApprovedMosques();
         if (result.data) {
             setMosques(result.data);
-            if (!activeMosqueId && result.data.length > 0) {
+            if (result.data.length > 0 && !activeMosqueId) {
                 selectMosque(result.data[0]);
             }
         }
@@ -157,6 +157,8 @@ export default function AdminDashboard() {
         if (m) {
             setMosqueName(m.name || '');
             setArea(m.area || '');
+            setCity(m.city || '');
+            setCountry(m.country || '');
             setAddress(m.address || '');
             setLatitude(m.latitude ? String(m.latitude) : '');
             setLongitude(m.longitude ? String(m.longitude) : '');
@@ -208,7 +210,7 @@ export default function AdminDashboard() {
 
         const result = await updateMosqueDetails(
             activeMosqueId,
-            { name: mosqueName, area, address, latitude, longitude, google_maps_link: adminMapLink },
+            { name: mosqueName, area, city, country, address, latitude, longitude, google_maps_link: adminMapLink },
             prayers,
             facilities
         );
@@ -583,10 +585,9 @@ export default function AdminDashboard() {
                                             />
                                         </div>
                                         <div className={styles.formField}>
-                                            <label className={styles.formLabel}>Area / Neighborhood *</label>
+                                            <label className={styles.formLabel}>Area / Neighborhood</label>
                                             <input
                                                 type="text"
-                                                required
                                                 value={area}
                                                 onChange={(e) => setArea(e.target.value)}
                                                 className={styles.formInput}
@@ -594,10 +595,34 @@ export default function AdminDashboard() {
                                         </div>
                                     </div>
 
+                                    <div className={styles.formGrid2} style={{ marginBottom: '16px' }}>
+                                        <div className={styles.formField}>
+                                            <label className={styles.formLabel}>City</label>
+                                            <input
+                                                type="text"
+                                                value={city}
+                                                onChange={(e) => setCity(e.target.value)}
+                                                placeholder="e.g. London / Dubai / Prayagraj"
+                                                className={styles.formInput}
+                                            />
+                                        </div>
+                                        <div className={styles.formField}>
+                                            <label className={styles.formLabel}>Country</label>
+                                            <input
+                                                type="text"
+                                                value={country}
+                                                onChange={(e) => setCountry(e.target.value)}
+                                                placeholder="e.g. United Kingdom / UAE / India"
+                                                className={styles.formInput}
+                                            />
+                                        </div>
+                                    </div>
+
                                     <div className={styles.formField} style={{ marginBottom: '16px' }}>
-                                        <label className={styles.formLabel}>Full Address</label>
+                                        <label className={styles.formLabel}>Full Address *</label>
                                         <textarea
                                             rows={2}
+                                            required
                                             value={address}
                                             onChange={(e) => setAddress(e.target.value)}
                                             className={styles.formInput}
@@ -617,6 +642,8 @@ export default function AdminDashboard() {
                                             setAdminMapLink(data.url);
                                             if (data.name && !mosqueName) setMosqueName(data.name);
                                             if (data.area && !area) setArea(data.area);
+                                            if (data.city && !city) setCity(data.city);
+                                            if (data.country && !country) setCountry(data.country);
                                             if (data.address && !address) setAddress(data.address);
                                         }}
                                     />
@@ -1049,13 +1076,35 @@ export default function AdminDashboard() {
                                     />
                                 </div>
                                 <div className={styles.formField}>
-                                    <label className={styles.formLabel}>Area / Locality *</label>
+                                    <label className={styles.formLabel}>Area / Locality</label>
                                     <input
                                         type="text"
-                                        required
-                                        placeholder="e.g. Kareli, Prayagraj"
+                                        placeholder="e.g. Whitechapel / Kareli"
                                         value={newMosque.area}
                                         onChange={(e) => setNewMosque({ ...newMosque, area: e.target.value })}
+                                        className={styles.formInput}
+                                    />
+                                </div>
+                            </div>
+
+                            <div className={styles.formGrid2}>
+                                <div className={styles.formField}>
+                                    <label className={styles.formLabel}>City</label>
+                                    <input
+                                        type="text"
+                                        placeholder="e.g. London / Dubai / Prayagraj"
+                                        value={newMosque.city || ''}
+                                        onChange={(e) => setNewMosque({ ...newMosque, city: e.target.value })}
+                                        className={styles.formInput}
+                                    />
+                                </div>
+                                <div className={styles.formField}>
+                                    <label className={styles.formLabel}>Country</label>
+                                    <input
+                                        type="text"
+                                        placeholder="e.g. United Kingdom / UAE / India"
+                                        value={newMosque.country || ''}
+                                        onChange={(e) => setNewMosque({ ...newMosque, country: e.target.value })}
                                         className={styles.formInput}
                                     />
                                 </div>
@@ -1066,7 +1115,7 @@ export default function AdminDashboard() {
                                 <input
                                     type="text"
                                     required
-                                    placeholder="e.g. Near Noorullah Road, Kareli, Prayagraj"
+                                    placeholder="e.g. 123 Main St / Near Noorullah Road"
                                     value={newMosque.address}
                                     onChange={(e) => setNewMosque({ ...newMosque, address: e.target.value })}
                                     className={styles.formInput}
@@ -1085,6 +1134,8 @@ export default function AdminDashboard() {
                                         longitude: data.longitude.toString(),
                                         name: data.name || prev.name,
                                         area: data.area || prev.area,
+                                        city: data.city || prev.city,
+                                        country: data.country || prev.country,
                                         address: data.address || prev.address,
                                         google_maps_link: data.url
                                     }));

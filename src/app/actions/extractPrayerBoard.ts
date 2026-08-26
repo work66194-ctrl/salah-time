@@ -11,6 +11,8 @@ const getServiceClient = () => {
 export interface ExtractedClockData {
     mosque_name?: string | null;
     area?: string | null;
+    city?: string | null;
+    country?: string | null;
     fajr_adhan?: string | null;
     fajr_iqamah?: string | null;
     dhuhr_adhan?: string | null;
@@ -54,7 +56,7 @@ export async function extractPrayerBoardFromImage(base64Image: string, mimeType:
         const prompt = `You are an expert AI vision system specialized in Islamic Masjid (Mosque) digital LED prayer clock boards and timetables.
 Analyze this image of a mosque clock display board.
 
-Extract the mosque title/name and prayer times.
+Extract the mosque title/name, locality, city, country, and prayer times.
 Ensure all times are converted to 24-hour HH:mm format (e.g. 5:05 AM -> 05:05, 1:30 PM -> 13:30, 5:15 PM -> 17:15, 6:35 PM -> 18:35, 8:45 PM -> 20:45).
 If the board displays separate Adhan (Azan) and Jamat (Iqamah / Congregation) columns, extract both.
 If only Jamat is visible, fill the iqamah fields and estimate/derive adhan.
@@ -63,6 +65,8 @@ Return ONLY a JSON object matching this schema:
 {
   "mosque_name": "Full name of the mosque if visible on the frame/board or null",
   "area": "Locality or area if visible or null",
+  "city": "City name if visible or null",
+  "country": "Country name if visible or null",
   "fajr_adhan": "HH:mm or null",
   "fajr_iqamah": "HH:mm or null",
   "dhuhr_adhan": "HH:mm or null",

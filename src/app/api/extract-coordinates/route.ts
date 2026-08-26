@@ -39,6 +39,8 @@ export async function POST(req: NextRequest) {
             longitude: result.longitude,
             name: result.name || null,
             area: result.area || null,
+            city: result.city || null,
+            country: result.country || null,
             address: result.address || null,
             url: result.resolvedUrl || url.trim()
         });
@@ -78,6 +80,8 @@ export async function GET(req: NextRequest) {
         longitude: result.longitude,
         name: result.name || null,
         area: result.area || null,
+        city: result.city || null,
+        country: result.country || null,
         address: result.address || null,
         url: result.resolvedUrl || url
     });

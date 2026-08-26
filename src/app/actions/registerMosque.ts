@@ -18,6 +18,8 @@ export async function submitMosqueRegistration(formData: FormData) {
     try {
         const name = formData.get('name') as string;
         const area = formData.get('area') as string;
+        const city = (formData.get('city') as string) || '';
+        const country = (formData.get('country') as string) || '';
         const address = formData.get('address') as string;
         const latitude = formData.get('latitude') as string;
         const longitude = formData.get('longitude') as string;
@@ -31,8 +33,8 @@ export async function submitMosqueRegistration(formData: FormData) {
         const has_parking = formData.get('parking') === 'on';
         const has_library = formData.get('library') === 'on';
 
-        if (!name || !area || !address) {
-            return { error: 'Name, area, and address are required fields.' };
+        if (!name || !address) {
+            return { error: 'Name and address are required fields.' };
         }
 
         // Generate a new UUID on the server
@@ -41,7 +43,9 @@ export async function submitMosqueRegistration(formData: FormData) {
         const insertPayload: any = {
             id: mosqueId,
             name,
-            area,
+            area: area || city || 'General Area',
+            city: city || 'Prayagraj',
+            country: country || 'India',
             address,
             latitude: latitude ? parseFloat(latitude) : null,
             longitude: longitude ? parseFloat(longitude) : null,
@@ -54,9 +58,11 @@ export async function submitMosqueRegistration(formData: FormData) {
             .from('mosques')
             .insert(insertPayload);
 
-        // Fallback: If DB schema doesn't have google_maps_link column yet, retry insert without it
-        if (mosqueError && mosqueError.message.includes('google_maps_link')) {
+        // Fallback: If DB schema doesn't have city/country/google_maps_link columns yet, retry cleanly
+        if (mosqueError && (mosqueError.message.includes('google_maps_link') || mosqueError.message.includes('city') || mosqueError.message.includes('country'))) {
             delete insertPayload.google_maps_link;
+            delete insertPayload.city;
+            delete insertPayload.country;
             const retry = await supabaseServer
                 .from('mosques')
                 .insert(insertPayload);

@@ -14,7 +14,7 @@ export default function Footer() {
                         <h3>Salah<span style={{ color: 'var(--primary-color-light)' }}>Time</span></h3>
                     </div>
                     <p>
-                        Providing accurate prayer timings, local Jamat schedules, and mosque locations for Prayagraj (Allahabad).
+                        Providing accurate prayer timings, local Jamat schedules, and mosque locations worldwide.
                     </p>
                 </div>
 

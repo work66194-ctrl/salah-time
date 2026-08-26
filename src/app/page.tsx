@@ -7,9 +7,9 @@ import { MapPin, Navigation, Clock, Sparkles } from 'lucide-react';
 import { getUpcomingPrayer, formatTimeRemaining, format12Hour, addMinutesToTime } from '@/lib/utils';
 import styles from './page.module.css';
 
-// Allahabad (Prayagraj) coordinates
-const LAT = 25.4358;
-const LON = 81.8464;
+// Global Default coordinates (Prayagraj fallback)
+const DEFAULT_LAT = 25.4358;
+const DEFAULT_LON = 81.8464;
 
 type PrayerRow = { name: string; start: string; end: string };
 
@@ -18,10 +18,9 @@ type TimingsData = {
   hijriDate: string;
 };
 
-async function fetchTimes(method: number, school: 0 | 1 = 0): Promise<TimingsData> {
+async function fetchTimes(lat: number = DEFAULT_LAT, lon: number = DEFAULT_LON, method: number = 5, school: 0 | 1 = 0): Promise<TimingsData> {
   const today = format(new Date(), 'dd-MM-yyyy');
-  // Pass an adjustment offset parameter (e.g. -1 days) to correctly calibrate the local Hijri date.
-  const url = `https://api.aladhan.com/v1/timings/${today}?latitude=${LAT}&longitude=${LON}&method=${method}&school=${school}&adjustment=-1`;
+  const url = `https://api.aladhan.com/v1/timings/${today}?latitude=${lat}&longitude=${lon}&method=${method}&school=${school}&adjustment=-1`;
   const res = await fetch(url);
   if (!res.ok) throw new Error('Aladhan API error');
   const json = await res.json();
@@ -49,6 +48,9 @@ export default function Home() {
   const [nextPrayerName, setNextPrayerName] = useState<string>('');
   const [nextPrayerTarget, setNextPrayerTarget] = useState<string>('');
 
+  const [locationName, setLocationName] = useState<string>('Your Location');
+  const [userCoords, setUserCoords] = useState<{ lat: number; lng: number }>({ lat: DEFAULT_LAT, lng: DEFAULT_LON });
+
   const [standardTimes, setStandardTimes] = useState<PrayerRow[]>([]);
   const [hanafiTimes, setHanafiTimes] = useState<PrayerRow[]>([]);
   const [hijriDateStr, setHijriDateStr] = useState<string>('');
@@ -57,11 +59,51 @@ export default function Home() {
 
   const cityTimes = school === 'hanafi' ? hanafiTimes : standardTimes;
 
-  // Fetch standard and Hanafi times in parallel
+  // Auto-detect user geolocation & city
   useEffect(() => {
+    if ('geolocation' in navigator) {
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          setUserCoords({ lat, lng });
+
+          try {
+            // Reverse geocode to find city and country
+            const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`);
+            if (res.ok) {
+              const data = await res.json();
+              const city = data.address?.city || data.address?.town || data.address?.municipality || data.address?.village || data.address?.state;
+              const country = data.address?.country;
+              if (city && country) {
+                setLocationName(`${city}, ${country}`);
+              } else if (city || country) {
+                setLocationName(city || country);
+              }
+            }
+          } catch {
+            setLocationName('Local Coordinates');
+          }
+        },
+        () => {
+          // If denied, estimate from user timezone
+          const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+          if (tz) {
+            const cityFromTz = tz.split('/')[1]?.replace(/_/g, ' ');
+            setLocationName(cityFromTz || 'Worldwide');
+          }
+        },
+        { timeout: 8000 }
+      );
+    }
+  }, []);
+
+  // Fetch standard and Hanafi times for current user coordinates
+  useEffect(() => {
+    setLoading(true);
     Promise.all([
-      fetchTimes(5, 0),   // Umm Al-Qura, Shafi
-      fetchTimes(5, 1),   // Umm Al-Qura, Hanafi
+      fetchTimes(userCoords.lat, userCoords.lng, 5, 0),   // Shafi
+      fetchTimes(userCoords.lat, userCoords.lng, 5, 1),   // Hanafi
     ])
       .then(([std, han]) => {
         setStandardTimes(std.prayers);
@@ -70,7 +112,7 @@ export default function Home() {
       })
       .catch(console.error)
       .finally(() => setLoading(false));
-  }, []);
+  }, [userCoords]);
 
   // Update Countdown Timer
   useEffect(() => {
@@ -102,7 +144,7 @@ export default function Home() {
       <header className={styles.headerLocation}>
         <div className={styles.cityBadge}>
           <MapPin size={18} color="var(--primary-color-light)" />
-          <span>Prayagraj (Allahabad)</span>
+          <span>{locationName}</span>
         </div>
         <h1 className={styles.cityTitle}>Today's Prayer Schedule</h1>
         <div className={styles.dateRow}>
@@ -243,10 +285,10 @@ export default function Home() {
             <Sparkles size={18} color="var(--primary-color-light)" /> Core Services
           </h2>
           <ul className={styles.infoList}>
-            <li><strong>Live Prayer Timings:</strong> Accurate Salah calculations for Prayagraj, updated in real-time.</li>
-            <li><strong>Mosque Directory:</strong> Find nearby Masjids with exact Jamat (Congregation) schedules.</li>
-            <li><strong>One-Click Navigation:</strong> Get instant turn-by-turn Google Maps directions to any mosque.</li>
-            <li><strong>Community Contributions:</strong> Easily register local mosques or update Jamat timings.</li>
+            <li><strong>Live Prayer Timings:</strong> Accurate Salah calculations for any city worldwide, updated in real-time.</li>
+            <li><strong>Global Mosque Directory:</strong> Find nearby Masjids across any city with exact Jamat (Congregation) schedules.</li>
+            <li><strong>One-Click Navigation:</strong> Get instant turn-by-turn Google Maps directions to any mosque globally.</li>
+            <li><strong>Community Contributions:</strong> Easily register local mosques or update Jamat timetables.</li>
           </ul>
         </div>
 
@@ -257,8 +299,8 @@ export default function Home() {
           <ul className={styles.infoList}>
             <li><strong>100% Free & Open:</strong> No subscriptions, no registration, and zero data collection.</li>
             <li><strong>Zero Advertisements:</strong> Distraction-free, clean experience tailored for worship.</li>
-            <li><strong>Sadaqah Jariyah:</strong> Built by the local community to serve the Ummah in Prayagraj.</li>
-            <li><strong>Mobile Optimized:</strong> Lightning fast performance across desktop, laptop, and mobile devices.</li>
+            <li><strong>Sadaqah Jariyah:</strong> Built by the community to serve the global Muslim Ummah.</li>
+            <li><strong>Mobile Optimized:</strong> Lightning fast performance across desktop, tablet, and mobile devices.</li>
           </ul>
         </div>
       </section>

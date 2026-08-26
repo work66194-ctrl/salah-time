@@ -13,8 +13,8 @@ import {
 import styles from './about.module.css';
 
 export const metadata = {
-  title: 'About Us | Prayagraj Salah Time',
-  description: 'Learn about our mission to bring accurate prayer timings, mosque locations, and community unity to Prayagraj (Allahabad).',
+  title: 'About Us | Salah Time Worldwide',
+  description: 'Learn about our mission to bring accurate prayer timings, mosque locations, and community unity to Muslims worldwide.',
 };
 
 export default function AboutPage() {
@@ -22,17 +22,17 @@ export default function AboutPage() {
     {
       icon: <Clock size={26} />,
       title: 'Precision & Peace of Mind',
-      description: 'Accurate, real-time prayer timings updated by local mosque management so you never miss a congregation.',
+      description: 'Accurate, real-time prayer timings calculated for your exact location and updated by local mosque management.',
     },
     {
       icon: <Users size={26} />,
       title: 'Community First',
-      description: 'Built with love to unite believers across Prayagraj, bringing neighborhoods together in devotion and harmony.',
+      description: 'Built with love to unite believers worldwide, bringing neighborhoods together in devotion and harmony.',
     },
     {
       icon: <Compass size={26} />,
       title: 'Instant Navigation',
-      description: 'Effortlessly find local masajid near you with built-in map directions, distance tracking, and location sharing.',
+      description: 'Effortlessly find local masajid near you anywhere in the world with built-in map directions, distance tracking, and location sharing.',
     },
     {
       icon: <ShieldCheck size={26} />,
@@ -49,16 +49,16 @@ export default function AboutPage() {
           <Sparkles size={16} />
           <span>Community Driven & Free Forever</span>
         </div>
-        <h1 className={styles.title}>Bringing Peace & Timely Prayer to Prayagraj</h1>
+        <h1 className={styles.title}>Bringing Peace & Timely Prayer Worldwide</h1>
         <p className={styles.subtitle}>
-          Prayagraj Salah Time is a dedicated platform created to help Muslims across Prayagraj (Allahabad) easily find accurate prayer schedules, locate nearby mosques, and stay connected with their local congregation.
+          Salah Time is a dedicated open platform created to help Muslims everywhere easily find accurate prayer schedules, locate nearby mosques, and stay connected with their local congregation.
         </p>
       </section>
 
       {/* Stats Counter Grid */}
       <div className={styles.statsGrid}>
         <div className={styles.statCard}>
-          <div className={styles.statNumber}>50+</div>
+          <div className={styles.statNumber}>100+</div>
           <div className={styles.statLabel}>Mosques Connected</div>
         </div>
         <div className={styles.statCard}>
@@ -66,8 +66,8 @@ export default function AboutPage() {
           <div className={styles.statLabel}>Free & Open Access</div>
         </div>
         <div className={styles.statCard}>
-          <div className={styles.statNumber}>5 Daily</div>
-          <div className={styles.statLabel}>Prayers Tracked</div>
+          <div className={styles.statNumber}>Worldwide</div>
+          <div className={styles.statLabel}>Location Support</div>
         </div>
       </div>
 
@@ -97,7 +97,7 @@ export default function AboutPage() {
       <section className={styles.ctaSection}>
         <h2 className={styles.ctaTitle}>Be Part of Our Growing Community</h2>
         <p className={styles.ctaText}>
-          Explore local mosques around Prayagraj or help your neighborhood masjid publish their exact Salah timings.
+          Explore local mosques around your city or help your neighborhood masjid publish their exact Salah timings.
         </p>
         <div className={styles.ctaButtons}>
           <Link href="/mosques" className={styles.btnPrimary}>

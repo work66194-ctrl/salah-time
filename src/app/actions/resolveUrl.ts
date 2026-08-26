@@ -242,11 +242,15 @@ export async function resolveShortUrl(inputUrl: string) {
         let finalName = (resolvedDetails.name && !isGenericText(resolvedDetails.name)) ? resolvedDetails.name : (details.name && !isGenericText(details.name) ? details.name : null);
         let finalAddress = (resolvedDetails.address && !isGenericText(resolvedDetails.address)) ? resolvedDetails.address : (details.address && !isGenericText(details.address) ? details.address : null);
         let finalArea = (resolvedDetails.area && !isGenericText(resolvedDetails.area)) ? resolvedDetails.area : (details.area && !isGenericText(details.area) ? details.area : null);
+        let finalCity = resolvedDetails.city || null;
+        let finalCountry = resolvedDetails.country || null;
 
-        // 5. Reverse-geocode to fill in address and area ONLY as fallbacks
-        if (finalLat && finalLng && (!finalArea || !finalAddress)) {
+        // 5. Reverse-geocode to fill in address, area, city, country
+        if (finalLat && finalLng && (!finalArea || !finalAddress || !finalCity || !finalCountry)) {
             const geoResult = await reverseGeocodeCoords(finalLat, finalLng);
             if (geoResult.area && !finalArea) finalArea = geoResult.area;
+            if (geoResult.city && !finalCity) finalCity = geoResult.city;
+            if (geoResult.country && !finalCountry) finalCountry = geoResult.country;
             if (geoResult.address && !finalAddress) finalAddress = geoResult.address;
         }
 
@@ -257,7 +261,9 @@ export async function resolveShortUrl(inputUrl: string) {
             lng: finalLng,
             name: finalName,
             address: finalAddress,
-            area: finalArea
+            area: finalArea,
+            city: finalCity,
+            country: finalCountry
         };
     } catch (error: any) {
         console.error('Failed to resolve URL:', error);

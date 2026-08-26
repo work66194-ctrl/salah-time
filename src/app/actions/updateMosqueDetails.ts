@@ -10,7 +10,7 @@ const getServiceClient = () => {
 
 export async function updateMosqueDetails(
     mosqueId: string,
-    locationData: { name: string; area: string; address: string; latitude: string; longitude: string; google_maps_link?: string },
+    locationData: { name: string; area: string; city?: string; country?: string; address: string; latitude: string; longitude: string; google_maps_link?: string },
     prayers: Record<string, string>,
     facilities: Record<string, boolean>
 ) {
@@ -20,6 +20,8 @@ export async function updateMosqueDetails(
         const updatePayload: any = {
             name: locationData.name,
             area: locationData.area,
+            city: locationData.city || 'Prayagraj',
+            country: locationData.country || 'India',
             address: locationData.address,
             latitude: locationData.latitude ? parseFloat(locationData.latitude) : null,
             longitude: locationData.longitude ? parseFloat(locationData.longitude) : null,
@@ -32,9 +34,11 @@ export async function updateMosqueDetails(
             .update(updatePayload)
             .eq('id', mosqueId);
 
-        // Fallback: If DB schema doesn't have google_maps_link column yet, retry update without it
-        if (mError && mError.message.includes('google_maps_link')) {
+        // Fallback: If DB schema doesn't have city/country/google_maps_link columns yet, retry update cleanly
+        if (mError && (mError.message.includes('google_maps_link') || mError.message.includes('city') || mError.message.includes('country'))) {
             delete updatePayload.google_maps_link;
+            delete updatePayload.city;
+            delete updatePayload.country;
             const retry = await supabase
                 .from('mosques')
                 .update(updatePayload)

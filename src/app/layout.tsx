@@ -7,8 +7,8 @@ import "./globals.css";
 const outfit = Outfit({ subsets: ["latin"], display: "swap" });
 
 export const metadata: Metadata = {
-  title: "What Time Is Salah? | Prayagraj (Allahabad)",
-  description: "Accurate prayer timings and mosque directory for Allahabad (Prayagraj). Find Iqamah times and nearby mosques easily.",
+  title: "Salah Time | Worldwide Mosque & Prayer Times Directory",
+  description: "Accurate Islamic prayer timings, Jamat schedules, and mosque directory worldwide. Find Iqamah times and discover nearby mosques easily.",
 };
 
 export const viewport: Viewport = {

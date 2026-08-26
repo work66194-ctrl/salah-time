@@ -154,6 +154,8 @@ export function extractCoordinatesFromText(text: string): ExtractedCoordinates |
 export interface ExtractedMapDetails {
     name?: string;
     area?: string;
+    city?: string;
+    country?: string;
     address?: string;
     lat?: string;
     lng?: string;
@@ -169,12 +171,11 @@ const KNOWN_PRAYAGRAJ_AREAS = [
 ];
 
 /**
- * Extracts neighborhood/area from text or address by checking known Prayagraj areas or string segments
+ * Extracts neighborhood/area from text or address by checking known areas or string segments
  */
 export function extractAreaFromText(text: string): string | undefined {
     if (!text) return undefined;
     
-    // Check known Prayagraj areas (case insensitive)
     for (const area of KNOWN_PRAYAGRAJ_AREAS) {
         const regex = new RegExp(`\\b${area}\\b`, 'i');
         if (regex.test(text)) {
@@ -192,10 +193,8 @@ export function isGenericText(text?: string): boolean {
     if (!text) return true;
     const cleaned = text.trim().toLowerCase();
 
-    // Too short to be meaningful
     if (cleaned.length < 3) return true;
 
-    // Exact match generics
     const exactGenerics = [
         'google maps', 'apple maps', 'dynamic link not found', 'maps', 'map',
         'google map', 'apple map', 'location', 'google', 'apple',
@@ -204,7 +203,6 @@ export function isGenericText(text?: string): boolean {
     ];
     if (exactGenerics.includes(cleaned)) return true;
 
-    // Pattern-based generics — reject any string containing these phrases
     const genericPhrases = [
         'find local businesses',
         'get driving directions',
@@ -227,18 +225,17 @@ export function isGenericText(text?: string): boolean {
     return false;
 }
 
-
 /**
- * Reverse geocodes latitude and longitude using OpenStreetMap Nominatim API (free, reliable fallback)
+ * Reverse geocodes latitude and longitude globally using OpenStreetMap Nominatim API
  */
-export async function reverseGeocodeCoords(lat: string, lng: string): Promise<{ area?: string; address?: string }> {
+export async function reverseGeocodeCoords(lat: string, lng: string): Promise<{ area?: string; city?: string; country?: string; address?: string }> {
     try {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 3500);
 
         const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`, {
             headers: {
-                'User-Agent': 'PrayagrajSalahTimeApp/1.0 (contact@salahtime.org)'
+                'User-Agent': 'WorldwideSalahTimeApp/1.0 (contact@salahtime.org)'
             },
             signal: controller.signal
         });
@@ -251,26 +248,29 @@ export async function reverseGeocodeCoords(lat: string, lng: string): Promise<{ 
 
         const addr = data.address;
 
-        // Area: suburb > neighbourhood > quarter > residential > subdistrict
         const suburb = addr.suburb || addr.neighbourhood || addr.quarter || addr.residential || addr.subdistrict;
         let area = suburb ? (extractAreaFromText(suburb) || suburb) : undefined;
+        const city = addr.city || addr.town || addr.municipality || addr.village || addr.county;
+        const country = addr.country;
 
-        // Build a clean readable address from individual components
         const addressParts: string[] = [];
         if (addr.road) addressParts.push(addr.road);
         if (suburb) addressParts.push(suburb);
-        if (addr.city || addr.town) addressParts.push(addr.city || addr.town);
+        if (city) addressParts.push(city);
         if (addr.state) addressParts.push(addr.state);
+        if (country) addressParts.push(country);
         if (addr.postcode) addressParts.push(addr.postcode);
 
         const cleanAddress = addressParts.filter(Boolean).join(', ');
 
-        if (!area && cleanAddress) {
-            area = extractAreaFromText(cleanAddress);
+        if (!area && city) {
+            area = city;
         }
 
         return {
             area: isGenericText(area) ? undefined : area,
+            city: isGenericText(city) ? undefined : city,
+            country: isGenericText(country) ? undefined : country,
             address: cleanAddress.length > 5 ? cleanAddress : undefined
         };
 
