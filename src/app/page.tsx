@@ -77,7 +77,26 @@ export default function Home() {
   const [school, setSchool] = useState<'standard' | 'hanafi'>('standard');
   const [loading, setLoading] = useState(true);
 
-  const cityTimes = school === 'hanafi' ? hanafiTimes : standardTimes;
+  const detectIpLocation = async () => {
+    try {
+      const res = await fetch('/api/detect-location');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && data.latitude && data.longitude) {
+          setUserCoords({ lat: data.latitude, lng: data.longitude });
+          let disp = data.city;
+          if (disp.toLowerCase().includes('allahabad') || disp.toLowerCase().includes('prayagraj')) {
+            disp = 'Prayagraj (Allahabad)';
+          } else if (data.country && !disp.includes(data.country)) {
+            disp = `${disp}, ${data.country}`;
+          }
+          setLocationName(disp);
+        }
+      }
+    } catch {
+      // Keep default
+    }
+  };
 
   const requestGpsLocation = () => {
     if ('geolocation' in navigator) {
@@ -112,23 +131,19 @@ export default function Home() {
           }
         },
         () => {
-          // If denied, fallback appropriately
-          const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-          if (tz.includes('Kolkata') || tz.includes('Calcutta') || tz === 'Asia/Colombo') {
-            setLocationName('Prayagraj (Allahabad)');
-            setUserCoords({ lat: DEFAULT_LAT, lng: DEFAULT_LON });
-          } else if (tz) {
-            const cityFromTz = tz.split('/')[1]?.replace(/_/g, ' ');
-            setLocationName(cityFromTz || 'Prayagraj (Allahabad)');
-          }
+          // If denied, fallback to IP detection
+          detectIpLocation();
         },
-        { enableHighAccuracy: true, timeout: 6000 }
+        { enableHighAccuracy: true, timeout: 5000 }
       );
+    } else {
+      detectIpLocation();
     }
   };
 
-  // Auto-detect user geolocation on mount
+  // Auto-detect user location via IP & GPS on mount
   useEffect(() => {
+    detectIpLocation();
     requestGpsLocation();
   }, []);
 
