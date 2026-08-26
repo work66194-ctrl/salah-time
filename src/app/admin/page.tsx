@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Shield, Mail, Lock, ArrowRight, ShieldAlert } from 'lucide-react';
+import { Shield, Mail, Lock, ArrowRight, ShieldAlert, Loader2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
 export default function AdminLogin() {
@@ -10,7 +10,25 @@ export default function AdminLogin() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [loading, setLoading] = useState(false);
+    const [checkingSession, setCheckingSession] = useState(true);
     const [error, setError] = useState('');
+
+    useEffect(() => {
+        const checkExistingSession = async () => {
+            try {
+                const { data: { session } } = await supabase.auth.getSession();
+                if (session) {
+                    router.push('/admin/dashboard');
+                    return;
+                }
+            } catch {
+                // Ignore session check error
+            } finally {
+                setCheckingSession(false);
+            }
+        };
+        checkExistingSession();
+    }, [router]);
 
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -35,6 +53,15 @@ export default function AdminLogin() {
             setLoading(false);
         }
     };
+
+    if (checkingSession) {
+        return (
+            <main style={{ padding: '40px 20px', minHeight: '80vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '12px' }}>
+                <Loader2 size={32} className="animate-spin" color="var(--primary-color-light)" />
+                <p style={{ color: 'var(--text-secondary)', fontWeight: 600, fontSize: '0.9rem' }}>Verifying session...</p>
+            </main>
+        );
+    }
 
     return (
         <main style={{ padding: '40px 20px', minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

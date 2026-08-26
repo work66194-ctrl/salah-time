@@ -115,10 +115,19 @@ export default function AdminDashboard() {
         };
     }, [router, supabase]);
 
-    const fetchAllData = () => {
-        fetchMosques();
-        fetchPendingMosques();
-        fetchSuggestions();
+    const fetchAllData = async () => {
+        setLoadingData(true);
+        try {
+            await Promise.all([
+                fetchMosques(),
+                fetchPendingMosques(),
+                fetchSuggestions()
+            ]);
+        } catch (e) {
+            console.error('Error fetching admin data:', e);
+        } finally {
+            setLoadingData(false);
+        }
     };
 
     const fetchMosques = async () => {

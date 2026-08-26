@@ -77,6 +77,8 @@ export default function Home() {
   const [school, setSchool] = useState<'standard' | 'hanafi'>('standard');
   const [loading, setLoading] = useState(true);
 
+  const cityTimes = school === 'hanafi' ? hanafiTimes : standardTimes;
+
   const detectIpLocation = async () => {
     try {
       const res = await fetch('/api/detect-location');
