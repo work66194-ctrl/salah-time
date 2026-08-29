@@ -82,11 +82,8 @@ export function getLocalTimezoneOffsetHours(lng?: number): number {
     if (typeof window !== 'undefined') {
         return -(new Date().getTimezoneOffset() / 60);
     }
-    // Server-side fallback: estimate based on longitude if available, or UTC
-    if (typeof lng === 'number' && !isNaN(lng)) {
-        return Math.round((lng / 15) * 2) / 2; // rounds to nearest 0.5 hour
-    }
-    return 0;
+    // Server-side fallback: always use IST (+5.5) since this app is for Prayagraj, India
+    return 5.5;
 }
 
 /**
