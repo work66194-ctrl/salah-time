@@ -24,6 +24,7 @@ export default function Footer() {
                     <ul>
                         <li><Link href="/">Prayer Dashboard</Link></li>
                         <li><Link href="/mosques">Find Mosques</Link></li>
+                        <li><Link href="/qibla">Qibla Direction</Link></li>
                         <li><Link href="/about">About SalahTime</Link></li>
                         <li><Link href="/register">Add Your Mosque</Link></li>
                     </ul>

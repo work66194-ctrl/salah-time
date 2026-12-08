@@ -129,6 +129,23 @@
     transform: translateX(4px);
 }
 
+.mosqueCardLoading {
+    border-color: var(--primary-color-light);
+    background: rgba(4, 122, 85, 0.04);
+    pointer-events: none;
+}
+
+.cardMiniLoader {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2.5px solid rgba(4, 122, 85, 0.2);
+    border-top-color: var(--primary-color-light);
+    border-right-color: var(--accent-color);
+    animation: spin 0.75s linear infinite;
+    flex-shrink: 0;
+}
+
 .mosqueMainInfo {
     flex: 1;
 }

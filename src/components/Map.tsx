@@ -4,7 +4,8 @@ import { useEffect, useState, useMemo, useRef } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
+import LoadingLogo from '@/components/LoadingLogo';
 
 // Custom Mosque Marker Icon using inline SVG (No external CDN PNG dependency)
 const createMosqueIcon = () => {
@@ -146,12 +147,18 @@ function FlyToMarker({
 
 export default function MosqueMap({ mosques = [], height = '600px', selectedMosqueId, onSelectMosque, autoCenter }: MapProps) {
     const router = useRouter();
+    const pathname = usePathname();
 
     // Prayagraj (Allahabad) Default Center Coordinates
     const PRAYAGRAJ_CENTER: [number, number] = [25.4358, 81.8463];
     const [center] = useState<[number, number]>(PRAYAGRAJ_CENTER);
     const [userLoc, setUserLoc] = useState<[number, number] | null>(null);
     const [userClickedLocate, setUserClickedLocate] = useState(false);
+    const [openingMosque, setOpeningMosque] = useState<string | null>(null);
+
+    useEffect(() => {
+        setOpeningMosque(null);
+    }, [pathname]);
 
     // Ref map to track marker instances by mosque id
     const markerRefs = useRef<Record<string, L.Marker>>({});
@@ -223,6 +230,7 @@ export default function MosqueMap({ mosques = [], height = '600px', selectedMosq
     const initialCenter: [number, number] = validCoords.length > 0 ? validCoords[0] : PRAYAGRAJ_CENTER;
 
     return (
+        <>
         <div style={{ position: 'relative', height, width: '100%', borderRadius: '16px', overflow: 'hidden', border: '1px solid var(--border-color)', zIndex: 0 }}>
             <MapContainer center={initialCenter} zoom={13} style={{ height: '100%', width: '100%' }}>
                 <TileLayer
@@ -265,7 +273,10 @@ export default function MosqueMap({ mosques = [], height = '600px', selectedMosq
                                     🗺 {mosque.latitude.toFixed(6)}, {mosque.longitude.toFixed(6)}
                                 </p>
                                 <button
-                                    onClick={() => router.push(`/mosques/${mosque.id}`)}
+                                    onClick={() => {
+                                        setOpeningMosque(mosque.name || 'Mosque');
+                                        router.push(`/mosques/${mosque.id}`);
+                                    }}
                                     style={{
                                         background: '#047a55',
                                         color: 'white',
@@ -339,6 +350,10 @@ export default function MosqueMap({ mosques = [], height = '600px', selectedMosq
                 </svg>
             </button>
         </div>
+        {openingMosque && (
+            <LoadingLogo label={`Opening ${openingMosque}...`} variant="overlay" />
+        )}
+        </>
     );
 }
 

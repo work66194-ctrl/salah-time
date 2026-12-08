@@ -1,13 +1,14 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { Search, Map as MapIcon, List as ListIcon, MapPin, Droplets, Wind, ParkingCircle, Accessibility, ExternalLink, ChevronRight, Users, LayoutTemplate, Navigation2, Camera, Sparkles } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { getApprovedMosques } from '@/app/actions/getApprovedMosques';
 import { getUpcomingPrayer, format12Hour } from '@/lib/utils';
 import ScanClockBoardModal from '@/components/ScanClockBoardModal';
+import LoadingLogo from '@/components/LoadingLogo';
 import styles from './page.module.css';
 
 // Dynamically import the map to avoid SSR issues with Leaflet
@@ -18,6 +19,7 @@ const MosqueMap = dynamic(() => import('@/components/Map'), {
 
 export default function MosqueDirectory() {
     const router = useRouter();
+    const pathname = usePathname();
     const [view, setView] = useState<'list' | 'map' | 'split' | 'nearby'>('list');
     const [searchQuery, setSearchQuery] = useState('');
     const [mosques, setMosques] = useState<any[]>([]);
@@ -26,6 +28,22 @@ export default function MosqueDirectory() {
     const [nearbyState, setNearbyState] = useState<'idle' | 'loading' | 'ready' | 'denied' | 'unsupported'>('idle');
     const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
     const [isScanModalOpen, setIsScanModalOpen] = useState(false);
+    const [navigatingMosque, setNavigatingMosque] = useState<{ id: string; name: string } | null>(null);
+
+    useEffect(() => {
+        setNavigatingMosque(null);
+    }, [pathname]);
+
+    useEffect(() => {
+        const handlePageShow = () => setNavigatingMosque(null);
+        window.addEventListener('pageshow', handlePageShow);
+        return () => window.removeEventListener('pageshow', handlePageShow);
+    }, []);
+
+    const handleOpenMosque = (mosque: { id: string; name: string }) => {
+        setNavigatingMosque({ id: mosque.id, name: mosque.name });
+        router.push(`/mosques/${mosque.id}`);
+    };
 
     useEffect(() => {
         async function fetchMosques() {
@@ -306,19 +324,25 @@ export default function MosqueDirectory() {
                                 : encodeURIComponent(`${mosque.name} ${mosque.area || ''} Prayagraj`);
                             const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${mapQuery}`;
 
+                            const isOpening = navigatingMosque?.id === mosque.id;
+
                             return (
                                 <div
                                     key={mosque.id}
-                                    className={styles.mosqueCard}
-                                    onClick={() => router.push(`/mosques/${mosque.id}`)}
+                                    className={`${styles.mosqueCard} ${isOpening ? styles.mosqueCardLoading : ''}`}
+                                    onClick={() => handleOpenMosque(mosque)}
                                     role="button"
                                     tabIndex={0}
-                                    onKeyDown={(e) => { if (e.key === 'Enter') router.push(`/mosques/${mosque.id}`); }}
+                                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleOpenMosque(mosque); } }}
                                 >
                                     <div className={styles.mosqueMainInfo}>
                                         <div className={styles.nameHeader}>
                                             <h2 className={styles.mosqueName}>{mosque.name}</h2>
-                                            <ChevronRight className={styles.arrowIcon} size={20} />
+                                            {isOpening ? (
+                                                <span className={styles.cardMiniLoader} aria-hidden="true" />
+                                            ) : (
+                                                <ChevronRight className={styles.arrowIcon} size={20} />
+                                            )}
                                         </div>
                                         {mosque.area && (
                                             <div className={styles.mosqueArea}>
@@ -383,6 +407,13 @@ export default function MosqueDirectory() {
                 isOpen={isScanModalOpen}
                 onClose={() => setIsScanModalOpen(false)}
             />
+
+            {navigatingMosque && (
+                <LoadingLogo
+                    label={`Opening ${navigatingMosque.name}...`}
+                    variant="overlay"
+                />
+            )}
         </main>
     );
 }

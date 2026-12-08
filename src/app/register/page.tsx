@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, MapPin, Building, Droplets, Wind, ParkingCircle, Accessibility, Users, BookOpen, CheckCircle2, ShieldAlert, Camera, Sparkles } from 'lucide-react';
+import { ChevronLeft, MapPin, Building, Droplets, Wind, ParkingCircle, Accessibility, Users, BookOpen, CheckCircle2, ShieldAlert, Camera, Sparkles, Navigation, Loader2 } from 'lucide-react';
 import { submitMosqueRegistration } from '../actions/registerMosque';
 import ScanClockBoardModal from '@/components/ScanClockBoardModal';
 import GoogleMapsCoordinateExtractor, { ExtractedDetails } from '@/components/GoogleMapsCoordinateExtractor';
@@ -21,6 +21,88 @@ export default function RegisterMosque() {
     const [mapLink, setMapLink] = useState('');
     const [latitude, setLatitude] = useState('');
     const [longitude, setLongitude] = useState('');
+    const [gpsLoading, setGpsLoading] = useState(false);
+    const [gpsError, setGpsError] = useState<string | null>(null);
+    const [gpsSuccess, setGpsSuccess] = useState<string | null>(null);
+
+    const handleFetchCurrentCoordinates = () => {
+        if (typeof window === 'undefined' || !('geolocation' in navigator)) {
+            setGpsError('Geolocation is not supported by your browser.');
+            return;
+        }
+
+        if (!window.isSecureContext) {
+            setGpsError('GPS access requires a secure (HTTPS) connection or localhost. Please paste a Google Maps link instead.');
+            return;
+        }
+
+        setGpsLoading(true);
+        setGpsError(null);
+        setGpsSuccess(null);
+
+        const onPositionSuccess = async (pos: GeolocationPosition) => {
+            const lat = Number(pos.coords.latitude.toFixed(6));
+            const lng = Number(pos.coords.longitude.toFixed(6));
+            const accuracy = pos.coords.accuracy ? Math.round(pos.coords.accuracy) : null;
+            const generatedMapsUrl = `https://www.google.com/maps?q=${lat},${lng}`;
+
+            setLatitude(lat.toString());
+            setLongitude(lng.toString());
+            setMapLink(generatedMapsUrl);
+
+            let resolvedLocationLabel = '';
+
+            try {
+                const res = await fetch(`/api/reverse-geocode?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.success) {
+                        if (data.area) setArea(data.area);
+                        if (data.city) setCity(data.city);
+                        if (data.country) setCountry(data.country);
+                        if (data.address) setAddress(data.address);
+                        resolvedLocationLabel = [data.area, data.city].filter(Boolean).join(', ');
+                    }
+                }
+            } catch {
+                // Coordinates are already populated even if reverse geocoding fails
+            } finally {
+                setGpsLoading(false);
+                setGpsSuccess(
+                    `Fetched current coordinates (${lat}, ${lng})${resolvedLocationLabel ? ` • ${resolvedLocationLabel}` : ''}${accuracy ? ` • Accuracy ~${accuracy}m` : ''}`
+                );
+            }
+        };
+
+        const onPositionError = (err: GeolocationPositionError, allowFallback: boolean) => {
+            // Desktop browsers often fail with enableHighAccuracy: true; retry with network/Wi-Fi accuracy
+            if (allowFallback && (err.code === err.POSITION_UNAVAILABLE || err.code === err.TIMEOUT)) {
+                navigator.geolocation.getCurrentPosition(
+                    onPositionSuccess,
+                    (fallbackErr) => onPositionError(fallbackErr, false),
+                    { enableHighAccuracy: false, timeout: 10000, maximumAge: 30000 }
+                );
+                return;
+            }
+
+            setGpsLoading(false);
+            if (err.code === err.PERMISSION_DENIED) {
+                setGpsError('Location permission denied. Please allow location access in your browser settings.');
+            } else if (err.code === err.POSITION_UNAVAILABLE) {
+                setGpsError('Unable to determine your current location. Check device Location Services or paste a Google Maps link.');
+            } else if (err.code === err.TIMEOUT) {
+                setGpsError('Location request timed out. Please try again or paste a Google Maps link.');
+            } else {
+                setGpsError('Could not fetch current coordinates.');
+            }
+        };
+
+        navigator.geolocation.getCurrentPosition(
+            onPositionSuccess,
+            (err) => onPositionError(err, true),
+            { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+        );
+    };
 
     const handleCoordinatesExtracted = (details: ExtractedDetails) => {
         setLatitude(details.latitude.toString());
@@ -55,6 +137,8 @@ export default function RegisterMosque() {
             setMapLink('');
             setLatitude('');
             setLongitude('');
+            setGpsError(null);
+            setGpsSuccess(null);
         }
         setLoading(false);
     };
@@ -119,10 +203,68 @@ export default function RegisterMosque() {
                         label="Google Maps Link"
                         placeholder="Paste Google Maps link from any city/country (e.g. https://maps.app.goo.gl/...)"
                         initialUrl={mapLink}
-                        required
+                        required={!latitude || !longitude}
                         name="google_maps_link"
                         onCoordinatesExtracted={handleCoordinatesExtracted}
                     />
+
+                    {/* OR Option: Fetch Current GPS Coordinates */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '-10px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', color: 'var(--text-muted)', fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                            <span style={{ flex: 1, height: '1px', background: 'var(--border-color)' }} />
+                            <span>OR</span>
+                            <span style={{ flex: 1, height: '1px', background: 'var(--border-color)' }} />
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={handleFetchCurrentCoordinates}
+                            disabled={gpsLoading}
+                            style={{
+                                width: '100%',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: '8px',
+                                padding: '12px 16px',
+                                borderRadius: '12px',
+                                border: '1.5px solid var(--primary-color)',
+                                background: 'rgba(4, 122, 85, 0.08)',
+                                color: 'var(--primary-color-light)',
+                                fontWeight: 700,
+                                fontSize: '0.94rem',
+                                cursor: gpsLoading ? 'wait' : 'pointer',
+                                opacity: gpsLoading ? 0.75 : 1,
+                                transition: 'all 0.2s ease'
+                            }}
+                        >
+                            {gpsLoading ? (
+                                <>
+                                    <Loader2 size={18} className="animate-spin" />
+                                    <span>Fetching Current Coordinates...</span>
+                                </>
+                            ) : (
+                                <>
+                                    <Navigation size={18} />
+                                    <span>Fetch Current Coordinates (Use My GPS Location)</span>
+                                </>
+                            )}
+                        </button>
+
+                        {gpsSuccess && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 14px', borderRadius: '10px', background: 'rgba(4, 122, 85, 0.1)', border: '1px solid rgba(4, 122, 85, 0.28)', color: 'var(--primary-color-light)', fontSize: '0.85rem', fontWeight: 600 }}>
+                                <CheckCircle2 size={16} style={{ flexShrink: 0 }} />
+                                <span>{gpsSuccess}</span>
+                            </div>
+                        )}
+
+                        {gpsError && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 14px', borderRadius: '10px', background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.25)', color: '#EF4444', fontSize: '0.85rem', fontWeight: 600 }}>
+                                <ShieldAlert size={16} style={{ flexShrink: 0 }} />
+                                <span>{gpsError}</span>
+                            </div>
+                        )}
+                    </div>
 
                     <hr style={{ border: 'none', borderTop: '1px dashed var(--border-color)', margin: '4px 0' }} />
 

@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { format } from 'date-fns';
-import { MapPin, Navigation, Clock, Sparkles, Loader2, Search } from 'lucide-react';
+import { MapPin, Navigation, Clock, Sparkles, Loader2, Search, Compass } from 'lucide-react';
 import { getUpcomingPrayer, formatTimeRemaining, format12Hour, addMinutesToTime } from '@/lib/utils';
 import styles from './page.module.css';
 
@@ -552,11 +552,31 @@ export default function Home() {
         </div>
       </div>
 
-      {/* Action Button */}
-      <div className={styles.ctaSection}>
+      {/* Action Buttons */}
+      <div className={styles.ctaSection} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px' }}>
         <Link href="/mosques" className={`btn-primary ${styles.mosqueButton}`}>
           <Navigation size={20} />
-          Find Nearby Mosques & Jamat Times
+          Find Nearby Mosques
+        </Link>
+        <Link
+          href="/qibla"
+          className={styles.mosqueButton}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '8px',
+            background: 'var(--surface-color)',
+            color: 'var(--primary-color)',
+            border: '2px solid var(--primary-color)',
+            fontWeight: 700,
+            textDecoration: 'none',
+            transition: 'all 0.2s ease',
+            boxShadow: 'var(--shadow-sm)'
+          }}
+        >
+          <Compass size={20} />
+          Find Qibla Direction
         </Link>
       </div>
 
@@ -568,6 +588,7 @@ export default function Home() {
           </h2>
           <ul className={styles.infoList}>
             <li><strong>Live Prayer Timings:</strong> Accurate Salah calculations for any city worldwide, updated in real-time.</li>
+            <li><strong>Qibla Direction Compass:</strong> Real-time magnetometer compass & geodesic map pointing straight to the Holy Kaaba.</li>
             <li><strong>Global Mosque Directory:</strong> Find nearby Masjids across any city with exact Jamat (Congregation) schedules.</li>
             <li><strong>One-Click Navigation:</strong> Get instant turn-by-turn Google Maps directions to any mosque globally.</li>
             <li><strong>Community Contributions:</strong> Easily register local mosques or update Jamat timetables.</li>

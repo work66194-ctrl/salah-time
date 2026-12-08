@@ -9,6 +9,7 @@ import { format12Hour, ensureMosquePrayerTimes } from '@/lib/utils';
 import { submitTimeSuggestion } from '@/app/actions/suggestTime';
 import SuggestTimeModal from '@/components/SuggestTimeModal';
 import ScanClockBoardModal from '@/components/ScanClockBoardModal';
+import LoadingLogo from '@/components/LoadingLogo';
 import styles from './page.module.css';
 
 const MosqueMap = dynamic(() => import('@/components/Map'), { ssr: false, loading: () => <div style={{ height: 200, background: 'var(--surface-color)' }}></div> });
@@ -92,7 +93,7 @@ export default function MosqueDetail({ params }: { params: Promise<{ id: string 
         fetchMosque();
     }, [id]);
 
-    if (loading) return <div style={{ padding: 60, textAlign: 'center', color: 'var(--text-muted)' }}>Loading Mosque Details...</div>;
+    if (loading) return <LoadingLogo label="Loading Mosque Details..." variant="page" />;
     if (!mosque) return <div style={{ padding: 60, textAlign: 'center', color: 'var(--text-muted)' }}>Mosque not found</div>;
 
     const PRAYERS = [

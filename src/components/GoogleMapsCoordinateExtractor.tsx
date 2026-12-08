@@ -42,8 +42,10 @@ export default function GoogleMapsCoordinateExtractor({
 
     // Synchronize initialUrl if it changes externally
     useEffect(() => {
-        if (initialUrl && initialUrl !== urlInput && !extracted) {
+        if (initialUrl && initialUrl !== urlInput) {
             setUrlInput(initialUrl);
+            setError(null);
+            setExtracted(null);
         }
     }, [initialUrl]);
 
