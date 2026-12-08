@@ -156,15 +156,7 @@ export default function MosqueDirectory() {
             </div>
 
             {loading ? (
-                <div className={styles.skeletonGrid}>
-                    {[1, 2, 3].map((n) => (
-                        <div key={n} className={styles.mosqueCardSkeleton}>
-                            <div className="skeleton" style={{ width: '60%', height: 24, marginBottom: 12 }} />
-                            <div className="skeleton" style={{ width: '40%', height: 16, marginBottom: 16 }} />
-                            <div className="skeleton" style={{ width: '80%', height: 20 }} />
-                        </div>
-                    ))}
-                </div>
+                <LoadingLogo label="Loading Mosques..." variant="page" />
             ) : view === 'split' ? (
                 <div className={styles.splitLayout}>
                     {/* Split Sidebar */}
